@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="card" face="1J" width="2.5in" height="3.5in" viewBox="-120 -168 240 336" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <style>
+      .joker-text { font-family: 'Times New Roman', Georgia, serif; font-weight: bold; font-size: 15px; letter-spacing: 1px; }
+      .arc-text { font-family: 'Arial Black', 'Impact', 'Times New Roman', serif; font-weight: 900; font-size: 12px; letter-spacing: 2px; }
+    </style>
+
+    <!-- Tracciati ad arco per le scritte sopra e sotto -->
+    <path id="circle-top-arc" d="M -92 -6 A 92 92 0 0 1 92 -6" fill="none"/>
+    <path id="circle-bottom-arc" d="M 92 -6 A 92 92 0 0 1 -92 -6" fill="none"/>
+
+    <!-- Indice JOKER per gli angoli -->
+    <g id="joker-text-block">
+      <text class="joker-text" fill="#d32f2f" x="0" y="0">J</text>
+      <text class="joker-text" fill="#d32f2f" x="0" y="13">O</text>
+      <text class="joker-text" fill="#d32f2f" x="0" y="26">K</text>
+      <text class="joker-text" fill="#d32f2f" x="0" y="39">E</text>
+      <text class="joker-text" fill="#d32f2f" x="0" y="52">R</text>
+    </g>
+
+    <!-- Campanello Dorato Riusabile -->
+    <g id="bell">
+      <circle cx="0" cy="0" r="5" fill="#fbc02d" stroke="#1a1a1a" stroke-width="1"/>
+      <circle cx="-1.5" cy="-1.5" r="1.2" fill="#ffffff" opacity="0.8"/>
+      <path d="M -2 2 Q 0 4 2 2" fill="none" stroke="#1a1a1a" stroke-width="0.8"/>
+      <circle cx="0" cy="2.5" r="0.7" fill="#1a1a1a"/>
+    </g>
+  </defs>
+
+  <!-- Sfondo e Bordo Carta -->
+  <rect x="-119.5" y="-167.5" width="239" height="335" rx="12" ry="12" fill="#ffffff" stroke="#1a1a1a" stroke-width="2"/>
+
+  <!-- Indici JOKER sui 4 Angoli -->
+  <use href="#joker-text-block" x="-108" y="-145"/>
+  <use href="#joker-text-block" x="98" y="-145"/>
+  <use href="#joker-text-block" transform="translate(-98, 145) rotate(180)"/>
+  <use href="#joker-text-block" transform="translate(108, 145) rotate(180)"/>
+
+  <!-- Grafica Centrale del Jolly -->
+  <g id="jester-graphics">
+    <!-- Cerchi Esterni di Cornice -->
+    <circle cx="0" cy="-6" r="82" fill="none" stroke="#1a1a1a" stroke-width="1.5"/>
+    <circle cx="0" cy="-6" r="85" fill="none" stroke="#1a1a1a" stroke-width="3"/>
+
+    <!-- Scritta Curva "TOP BURRACO" -->
+    <text class="arc-text" fill="#000000">
+      <textPath href="#circle-top-arc" startOffset="50%" text-anchor="middle">TOP BURRACO</textPath>
+    </text>
+    <text class="arc-text" fill="#000000">
+      <textPath href="#circle-bottom-arc" startOffset="50%" text-anchor="middle">TOP BURRACO</textPath>
+    </text>
+
+    <!-- RITAGLIO CIRCOLARE PER IL BUSTO -->
+    <g clip-path="url(#bust-clip)">
+      <clipPath id="bust-clip">
+        <circle cx="0" cy="-6" r="78"/>
+      </clipPath>
+
+      <!-- GIACCA BLU -->
+      <path d="M -70 70 C -65 30 -40 20 0 20 C 40 20 65 30 70 70 Z" fill="#1976d2" stroke="#1a1a1a" stroke-width="1.5"/>
+      <!-- Pieghe Giacca -->
+      <path d="M -45 35 C -35 50 -30 65 -25 75" fill="none" stroke="#0d47a1" stroke-width="2"/>
+      <path d="M -25 25 C -15 45 -10 60 -5 75" fill="none" stroke="#0d47a1" stroke-width="2"/>
+      <path d="M 25 25 C 20 45 15 60 10 75" fill="none" stroke="#0d47a1" stroke-width="2"/>
+      <path d="M 45 35 C 40 50 35 65 30 75" fill="none" stroke="#0d47a1" stroke-width="2"/>
+
+      <!-- MANICA SINISTRA (Spalla e braccio alzato verso la guancia) -->
+      <path d="M 35 28 C 45 10 38 -5 22 -10 L 25 10 C 30 20 32 30 35 45 Z" fill="#1976d2" stroke="#1a1a1a" stroke-width="1.5"/>
+      <!-- Bottoni Rossi sul polso destro -->
+      <circle cx="38" cy="35" r="2" fill="#d32f2f" stroke="#1a1a1a" stroke-width="0.5"/>
+      <circle cx="41" cy="42" r="2" fill="#d32f2f" stroke="#1a1a1a" stroke-width="0.5"/>
+
+      <!-- MANO SINISTRA (Mano orizzontale sul ventre) -->
+      <g id="right-hand">
+        <path d="M -30 55 C -25 45 -5 42 15 50 C 22 53 25 60 18 64 C 5 66 -15 65 -28 60 Z" fill="#fbe3d5" stroke="#1a1a1a" stroke-width="1.2"/>
+        <!-- Dita mano sul ventre -->
+        <path d="M -15 46 C -2 45 10 50 18 53" fill="none" stroke="#1a1a1a" stroke-width="0.8"/>
+        <path d="M -18 51 C -5 50 8 55 16 58" fill="none" stroke="#1a1a1a" stroke-width="0.8"/>
+        <path d="M -22 56 C -10 55 2 60 10 62" fill="none" stroke="#1a1a1a" stroke-width="0.8"/>
+      </g>
+
+      <!-- COLLETTO GIALLO A SEGHETTO -->
+      <path d="M -58 8 L -48 24 L -30 14 L -15 32 L 0 16 L 15 32 L 30 14 L 48 24 L 58 8 L 30 2 L 0 5 L -30 2 Z" fill="#fbc02d" stroke="#1a1a1a" stroke-width="1.5"/>
+      <!-- Pieghe / Ombre Colletto -->
+      <path d="M -48 24 L -30 2 M -15 32 L -15 4 M 0 16 L 0 5 M 15 32 L 15 4 M 48 24 L 30 2" fill="none" stroke="#f57f17" stroke-width="1.2"/>
+
+      <!-- Campanelli del Colletto -->
+      <use href="#bell" x="-58" y="8"/>
+      <use href="#bell" x="-48" y="24"/>
+      <use href="#bell" x="-15" y="32"/>
+      <use href="#bell" x="15" y="32"/>
+      <use href="#bell" x="48" y="24"/>
+      <use href="#bell" x="58" y="8"/>
+
+      <!-- TESTA E VISO -->
+      <path d="M -18 -20 C -22 -5 -18 12 0 15 C 18 12 22 -5 18 -20 Z" fill="#fbe3d5" stroke="#1a1a1a" stroke-width="1.2"/>
+
+      <!-- Dettagli del Viso -->
+      <!-- Sopracciglia espressive -->
+      <path d="M -14 -12 Q -8 -17 -2 -12" fill="none" stroke="#1a1a1a" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M 2 -12 Q 8 -17 14 -12" fill="none" stroke="#1a1a1a" stroke-width="1.5" stroke-linecap="round"/>
+
+      <!-- Occhi sorridenti -->
+      <ellipse cx="-7" cy="-7" rx="3.5" ry="2.5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
+      <ellipse cx="7" cy="-7" rx="3.5" ry="2.5" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.8"/>
+      <circle cx="-7" cy="-7" r="1.5" fill="#4e342e"/>
+      <circle cx="7" cy="-7" r="1.5" fill="#4e342e"/>
+
+      <!-- Naso -->
+      <path d="M 0 -7 L -2 1 Q 0 3 2 1 Z" fill="none" stroke="#1a1a1a" stroke-width="1" stroke-linejoin="round"/>
+
+      <!-- Sorriso con denti -->
+      <path d="M -12 4 Q 0 16 12 4 C 10 12 -10 12 -12 4 Z" fill="#d32f2f" stroke="#1a1a1a" stroke-width="1"/>
+      <path d="M -10 5 Q 0 10 10 5 Q 0 13 -10 5 Z" fill="#ffffff" stroke="#1a1a1a" stroke-width="0.6"/>
+
+      <!-- Rughe d'espressione / Guance -->
+      <path d="M -14 2 Q -16 6 -12 9" fill="none" stroke="#1a1a1a" stroke-width="0.8"/>
+      <path d="M 14 2 Q 16 6 12 9" fill="none" stroke="#1a1a1a" stroke-width="0.8"/>
+
+      <!-- MANO DESTRA ALZATA (Dito sulla guancia) -->
+      <g id="cheek-hand">
+        <!-- Indice che tocca la guancia -->
+        <path d="M 14 -3 C 12 -10 13 -18 11 -22 C 8 -24 6 -18 8 -10 C 10 -4 12 2 14 5 Z" fill="#fbe3d5" stroke="#1a1a1a" stroke-width="1"/>
+        <!-- Altre dita piegate -->
+        <path d="M 15 0 C 20 -2 22 5 17 8 C 14 10 13 4 15 0 Z" fill="#fbe3d5" stroke="#1a1a1a" stroke-width="0.9"/>
+        <path d="M 16 7 C 22 6 23 13 18 15 C 14 16 13 11 16 7 Z" fill="#fbe3d5" stroke="#1a1a1a" stroke-width="0.9"/>
+      </g>
+
+      <!-- CAPPUCCIO ROSSO (Hood framing face and top head) -->
+      <!-- Bordo attorno al viso -->
+      <path d="M -18 -20 C -20 -8 -16 12 0 14 C 16 12 20 -8 18 -20 C 12 -26 -12 -26 -18 -20 Z" fill="none" stroke="#b71c1c" stroke-width="3"/>
+
+      <!-- Struttura Principale del Cappuccio Rosso -->
+      <path d="M -18 -20 C -25 -22 -35 -15 -48 -5 C -55 2 -45 15 -32 8 C -22 2 -18 -6 -16 -12 C -18 -25 -5 -32 0 -32 C 5 -32 18 -25 16 -12 C 18 -6 22 2 32 8 C 45 15 55 2 48 -5 C 35 -15 25 -22 18 -20 C 15 -35 22 -45 28 -50 C 35 -56 25 -65 12 -68 C -2 -72 -8 -50 -5 -32 C -12 -32 -16 -28 -18 -20 Z" fill="#d32f2f" stroke="#1a1a1a" stroke-width="1.5"/>
+
+      <!-- Pieghe e Ombre del Cappuccio Rosso -->
+      <path d="M 0 -32 C 5 -45 10 -55 12 -68" fill="none" stroke="#b71c1c" stroke-width="1.5"/>
+      <path d="M -16 -12 C -28 -10 -40 -3 -48 -5" fill="none" stroke="#b71c1c" stroke-width="1.5"/>
+      <path d="M 16 -12 C 28 -10 40 -3 48 -5" fill="none" stroke="#b71c1c" stroke-width="1.5"/>
+      <path d="M 10 -52 C 20 -50 25 -55 28 -50" fill="none" stroke="#b71c1c" stroke-width="1.2"/>
+
+      <!-- Campanelli sulle 3 Punte del Cappuccio -->
+      <!-- Punta Alta (Piegata a destra) -->
+      <use href="#bell" x="28" y="-50"/>
+      <!-- Punta Sinistra -->
+      <use href="#bell" x="-48" y="-5"/>
+      <!-- Punta Destra -->
+      <use href="#bell" x="48" y="-5"/>
+
+    </g>
+  </g>
+</svg>

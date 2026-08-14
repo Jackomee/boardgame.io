@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="card-back red" width="2.5in" height="3.5in" viewBox="-120 -168 240 336" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <!-- Pattern della trama a micro-cerchi e punti -->
+    <pattern id="dot-grid-red" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1.8" fill="none" stroke="#ffffff" stroke-width="0.5"/>
+      <circle cx="3" cy="3" r="0.6" fill="#ffffff"/>
+    </pattern>
+
+    <!-- Quarto del Medaglione Centrale (Arabesco) -->
+    <g id="medallion-quarter-red">
+      <path d="M 0 -28 C 6 -28 12 -24 14 -18 C 16 -24 20 -22 18 -16 C 22 -18 25 -12 18 -8 C 22 -6 20 0 14 0 C 8 0 4 -6 0 -12 Z" fill="#ffffff"/>
+      <path d="M 0 -22 C 3 -22 7 -18 8 -13 C 12 -15 15 -10 11 -6 C 8 -2 3 -4 0 -7 Z" fill="#d32f2f"/>
+      <circle cx="6" cy="-12" r="1.2" fill="#ffffff"/>
+      <path d="M 0 -4 Q 4 -4 4 0 L 0 0 Z" fill="#ffffff"/>
+    </g>
+
+    <!-- Ornamento d'Angolo Aforidico / Acanto -->
+    <g id="corner-flourish-red">
+      <!-- Fondo solido rosso per pulire la trama sottostante -->
+      <path d="M -92 -140 C -70 -140 -65 -135 -65 -120 C -65 -100 -100 -100 -92 -140 Z" fill="#d32f2f"/>
+      <!-- Foglia centrale di Acanto -->
+      <path d="M -90 -138 C -82 -135 -72 -126 -70 -115 C -75 -118 -80 -115 -82 -110 C -80 -118 -84 -122 -90 -124 C -86 -128 -87 -134 -90 -138 Z" fill="#ffffff"/>
+      <!-- Riccioli laterali -->
+      <path d="M -88 -136 C -80 -138 -70 -134 -66 -126 C -68 -124 -72 -125 -73 -128 C -76 -132 -82 -132 -88 -136 Z" fill="#ffffff"/>
+      <path d="M -90 -122 C -84 -120 -78 -112 -78 -104 C -81 -107 -84 -106 -85 -109 C -85 -114 -87 -118 -90 -122 Z" fill="#ffffff"/>
+      <circle cx="-80" cy="-122" r="1.2" fill="#ffffff"/>
+    </g>
+  </defs>
+
+  <!-- Sfondo Bianco della Carta con Angoli Arrotondati -->
+  <rect x="-119.5" y="-167.5" width="239" height="335" rx="12" ry="12" fill="#ffffff" stroke="#1a1a1a" stroke-width="1.5"/>
+
+  <!-- Sfondo Rosso Principale -->
+  <rect x="-108" y="-156" width="216" height="312" rx="7" ry="7" fill="#d32f2f"/>
+
+  <!-- Trama di Punti di Sfondo -->
+  <rect x="-95" y="-143" width="190" height="286" fill="url(#dot-grid-red)"/>
+
+  <!-- Bordo Guilloché Esterno (Linee a Onda Intrecciate) -->
+  <rect x="-103" y="-151" width="206" height="302" rx="4" ry="4" fill="none" stroke="#ffffff" stroke-width="0.8"/>
+  <rect x="-96" y="-144" width="192" height="288" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+
+  <!-- Onde intagliate nella cornice -->
+  <path d="M -96 -147.5 Q -90 -151 -84 -147.5 T -72 -147.5 T -60 -147.5 T -48 -147.5 T -36 -147.5 T -24 -147.5 T -12 -147.5 T 0 -147.5 T 12 -147.5 T 24 -147.5 T 36 -147.5 T 48 -147.5 T 60 -147.5 T 72 -147.5 T 84 -147.5 T 96 -147.5" fill="none" stroke="#ffffff" stroke-width="0.6"/>
+  <path d="M -96 -147.5 Q -90 -144 -84 -147.5 T -72 -147.5 T -60 -147.5 T -48 -147.5 T -36 -147.5 T -24 -147.5 T -12 -147.5 T 0 -147.5 T 12 -147.5 T 24 -147.5 T 36 -147.5 T 48 -147.5 T 60 -147.5 T 72 -147.5 T 84 -147.5 T 96 -147.5" fill="none" stroke="#ffffff" stroke-width="0.6"/>
+
+  <path d="M -96 147.5 Q -90 144 -84 147.5 T -72 147.5 T -60 147.5 T -48 147.5 T -36 147.5 T -24 147.5 T -12 147.5 T 0 147.5 T 12 147.5 T 24 147.5 T 36 147.5 T 48 147.5 T 60 147.5 T 72 147.5 T 84 147.5 T 96 147.5" fill="none" stroke="#ffffff" stroke-width="0.6"/>
+  <path d="M -96 147.5 Q -90 151 -84 147.5 T -72 147.5 T -60 147.5 T -48 147.5 T -36 147.5 T -24 147.5 T -12 147.5 T 0 147.5 T 12 147.5 T 24 147.5 T 36 147.5 T 48 147.5 T 60 147.5 T 72 147.5 T 84 147.5 T 96 147.5" fill="none" stroke="#ffffff" stroke-width="0.6"/>
+
+  <!-- Rosette nei 4 angoli della cornice -->
+  <circle cx="-99.5" cy="-147.5" r="2.5" fill="#d32f2f" stroke="#ffffff" stroke-width="0.7"/>
+  <circle cx="99.5" cy="-147.5" r="2.5" fill="#d32f2f" stroke="#ffffff" stroke-width="0.7"/>
+  <circle cx="-99.5" cy="147.5" r="2.5" fill="#d32f2f" stroke="#ffffff" stroke-width="0.7"/>
+  <circle cx="99.5" cy="147.5" r="2.5" fill="#d32f2f" stroke="#ffffff" stroke-width="0.7"/>
+
+  <!-- 4 Decorazioni d'Angolo -->
+  <use href="#corner-flourish-red"/>
+  <use href="#corner-flourish-red" transform="scale(-1, 1)"/>
+  <use href="#corner-flourish-red" transform="scale(1, -1)"/>
+  <use href="#corner-flourish-red" transform="scale(-1, -1)"/>
+
+  <!-- MEDAGLIONE CENTRALE -->
+  <!-- Area pulita rossa sotto il medaglione -->
+  <ellipse cx="0" cy="0" rx="26" ry="38" fill="#d32f2f"/>
+  <ellipse cx="0" cy="0" rx="25" ry="37" fill="none" stroke="#ffffff" stroke-width="1"/>
+  <ellipse cx="0" cy="0" rx="22" ry="34" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-dasharray="1.5,1.5"/>
+
+  <!-- Medaglione a 4 quadranti -->
+  <use href="#medallion-quarter-red"/>
+  <use href="#medallion-quarter-red" transform="scale(-1, 1)"/>
+  <use href="#medallion-quarter-red" transform="scale(1, -1)"/>
+  <use href="#medallion-quarter-red" transform="scale(-1, -1)"/>
+
+  <!-- Fiorellino al centro esatto -->
+  <circle cx="0" cy="0" r="3" fill="#ffffff"/>
+  <circle cx="0" cy="0" r="1.2" fill="#d32f2f"/>
+</svg>

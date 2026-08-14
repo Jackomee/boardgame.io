@@ -1,0 +1,235 @@
+import type { Game } from 'boardgame.io';
+import { costruisciMazzoOrdinato, shuffleEmpirico, tagliaSemplice } from './shuffle';
+import type { Carta } from './shuffle';
+import { determinaVincitoreSorteggio } from './sorteggio';
+
+// Ri-esportiamo Carta così App.tsx continua a importarlo da qui
+// (import type { Carta } from './game'), come prima.
+export type { Carta };
+
+export interface PlayerState {
+  mano: Carta[];
+  haPresoPozzetto: boolean;
+  haPescato: boolean;
+}
+
+export interface G {
+  mazzo: Carta[];
+  monteScarti: Carta[];
+  pozzetto1: Carta[];
+  pozzetto2: Carta[];
+  giocatori: { [key: string]: PlayerState };
+
+  // --- Stato della fase di sorteggio (vedi FLUSSO_GIOCO.md sezione 2.1) ---
+  carteSorteggio: Record<string, Carta> | null; // 1 carta scoperta per giocatore, durante il sorteggio
+  giocatoreDiManoId: string | null; // determinato a fine sorteggio
+  sorteggioCompletato: boolean; // true quando il giocatore ha chiuso il popup risultato
+}
+
+// ----------------------------------------------------------------------------
+// 🔧 Setup — costruisce SOLO il mazzo grezzo mescolato. La distribuzione
+// vera (mani + pozzetti + monte scarti) avviene a fine fase sorteggio,
+// dopo aver determinato il giocatore di mano — vedi eseguiSorteggio() e la
+// move confermaSorteggio().
+// ----------------------------------------------------------------------------
+const setup = (): G => {
+  // Il mazzo parte ORDINATO ("nuovo incellofanato", vedi FLUSSO_GIOCO.md
+  // sezione 2.1): il primo mescolamento avviene dentro eseguiCicloSorteggio,
+  // non qui. Mescolare già in setup() significherebbe che il sorteggio non
+  // partirebbe più dal vero mazzo ordinato.
+  const mazzoOrdinato = costruisciMazzoOrdinato(); // con jolly, variante standard
+
+  const giocatori: { [key: string]: PlayerState } = {};
+  // Le mani verranno popolate a fine sorteggio — per ora vuote.
+
+  return {
+    mazzo: mazzoOrdinato,
+    monteScarti: [],
+    pozzetto1: [],
+    pozzetto2: [],
+    giocatori,
+    carteSorteggio: null,
+    giocatoreDiManoId: null,
+    sorteggioCompletato: false,
+  };
+};
+
+// ----------------------------------------------------------------------------
+// 🎲 Esegue un ciclo di sorteggio: mescola (3-7 riffle) + taglio semplice +
+// distribuzione di 1 carta scoperta a testa. Se c'è parità, il chiamante
+// (la move) ripete semplicemente richiamando questa funzione di nuovo.
+// ----------------------------------------------------------------------------
+function eseguiCicloSorteggio(mazzo: Carta[], numPlayers: number): { mazzoRimanente: Carta[]; carteSorteggio: Record<string, Carta> } {
+  let mazzoMescolato = shuffleEmpirico(mazzo);
+  mazzoMescolato = tagliaSemplice(mazzoMescolato);
+
+  const carteSorteggio: Record<string, Carta> = {};
+  const mazzoRimanente = [...mazzoMescolato];
+  for (let p = 0; p < numPlayers; p++) {
+    const carta = mazzoRimanente.shift();
+    if (carta) carteSorteggio[p.toString()] = carta;
+  }
+
+  return { mazzoRimanente, carteSorteggio };
+}
+
+// ----------------------------------------------------------------------------
+// 🃏 Distribuzione normale (mani + pozzetti + monte scarti), a partire dal
+// mazzo così com'è rimasto dopo il sorteggio (con le 4 carte reinserite e
+// rimescolato). Round-robin a partire dal giocatore 0 per ora — la vera
+// logica "a partire dal giocatore di mano" (FLUSSO_GIOCO.md sezione 2.6)
+// verrà integrata quando affronteremo dealer/taglio in un passo successivo.
+// ----------------------------------------------------------------------------
+function distribuisci(mazzoMescolato: Carta[], numPlayers: number): Omit<G, 'carteSorteggio' | 'giocatoreDiManoId' | 'sorteggioCompletato'> {
+  const carteDaDistribuire = [...mazzoMescolato];
+
+  const giocatori: { [key: string]: PlayerState } = {};
+  for (let p = 0; p < numPlayers; p++) {
+    giocatori[p.toString()] = {
+      mano: carteDaDistribuire.splice(0, 11),
+      haPresoPozzetto: false,
+      haPescato: false,
+    };
+  }
+
+  let p1: Carta[] = [];
+  let p2: Carta[] = [];
+  if (numPlayers === 3) {
+    p1 = carteDaDistribuire.splice(0, 11);
+    p2 = carteDaDistribuire.splice(0, 18);
+  } else {
+    p1 = carteDaDistribuire.splice(0, 11);
+    p2 = carteDaDistribuire.splice(0, 11);
+  }
+
+  const monteScarti: Carta[] = carteDaDistribuire.splice(0, 1);
+
+  return {
+    mazzo: carteDaDistribuire,
+    monteScarti,
+    pozzetto1: p1,
+    pozzetto2: p2,
+    giocatori,
+  };
+}
+
+// ----------------------------------------------------------------------------
+// 🔀 Reinserisce le carte di sorteggio nel mazzo in posizioni casuali
+// distinte (vedi FLUSSO_GIOCO.md sezione 2.2).
+// ----------------------------------------------------------------------------
+function reinserisciCarteSorteggio(mazzo: Carta[], carteSorteggio: Record<string, Carta>): Carta[] {
+  let risultato = [...mazzo];
+  const carte = Object.values(carteSorteggio);
+
+  for (const carta of carte) {
+    const posizione = Math.floor(Math.random() * (risultato.length + 1));
+    risultato = [...risultato.slice(0, posizione), carta, ...risultato.slice(posizione)];
+  }
+
+  return risultato;
+}
+
+export const BurracoGame: Game<G> = {
+  name: 'burraco',
+
+  setup: () => setup(),
+
+  phases: {
+    sorteggio: {
+      start: true,
+      moves: {
+        // Esegue (o ri-esegue, in caso di parità) un ciclo di sorteggio.
+        eseguiSorteggio: ({ G, ctx }) => {
+          // Se questo è un RETRY dopo una parità, le 4 carte del tentativo
+          // precedente sono ancora "fuori" dal mazzo (in G.carteSorteggio) e
+          // vanno reinserite prima di procedere, altrimenti si perdono e il
+          // mazzo si riduce ad ogni retry.
+          let mazzoDiPartenza = G.mazzo;
+          if (G.carteSorteggio && !G.giocatoreDiManoId) {
+            mazzoDiPartenza = reinserisciCarteSorteggio(G.mazzo, G.carteSorteggio);
+          }
+
+          const { mazzoRimanente, carteSorteggio } = eseguiCicloSorteggio(mazzoDiPartenza, ctx.numPlayers);
+          const risultato = determinaVincitoreSorteggio(carteSorteggio);
+
+          G.mazzo = mazzoRimanente;
+          G.carteSorteggio = carteSorteggio;
+
+          if (risultato.vincitorePlayerId !== null) {
+            G.giocatoreDiManoId = risultato.vincitorePlayerId;
+          }
+          // Se c'è parità, giocatoreDiManoId resta null: la UI mostrerà la
+          // parità e permetterà di richiamare eseguiSorteggio() di nuovo —
+          // che a sua volta reinserirà queste carte prima di ripescare.
+        },
+
+        // Chiamata dal click sul popup "Il giocatore di mano è: ...".
+        // Reinserisce le carte di sorteggio, rimescola, e distribuisce.
+        // Non serve chiamare events.endPhase() esplicitamente: endIf (sotto)
+        // controlla automaticamente G.sorteggioCompletato dopo questa move
+        // e attiva la transizione a 'gioco' da solo.
+        confermaSorteggio: ({ G, ctx }) => {
+          if (!G.giocatoreDiManoId || !G.carteSorteggio) return;
+
+          const mazzoConCarteReinserite = reinserisciCarteSorteggio(G.mazzo, G.carteSorteggio);
+          const mazzoRimescolato = shuffleEmpirico(mazzoConCarteReinserite);
+
+          const statoDistribuito = distribuisci(mazzoRimescolato, ctx.numPlayers);
+
+          G.mazzo = statoDistribuito.mazzo;
+          G.monteScarti = statoDistribuito.monteScarti;
+          G.pozzetto1 = statoDistribuito.pozzetto1;
+          G.pozzetto2 = statoDistribuito.pozzetto2;
+          G.giocatori = statoDistribuito.giocatori;
+          G.sorteggioCompletato = true;
+        },
+      },
+      endIf: ({ G }) => G.sorteggioCompletato,
+      next: 'gioco',
+    },
+
+    gioco: {
+      turn: {
+        onBegin: ({ G, ctx }) => {
+          if (G.giocatori[ctx.currentPlayer]) {
+            G.giocatori[ctx.currentPlayer].haPescato = false;
+          }
+        },
+      },
+
+      moves: {
+        pescaCarta: ({ G, ctx }) => {
+          const player = G.giocatori[ctx.currentPlayer];
+          if (!player || player.haPescato || G.mazzo.length === 0) return;
+
+          const carta = G.mazzo.shift();
+          if (carta) {
+            player.mano.push(carta);
+            player.haPescato = true;
+          }
+        },
+
+        raccogliScarti: ({ G, ctx }) => {
+          const player = G.giocatori[ctx.currentPlayer];
+          if (!player || player.haPescato || G.monteScarti.length === 0) return;
+
+          player.mano.push(...G.monteScarti);
+          G.monteScarti = [];
+          player.haPescato = true;
+        },
+
+        scartaCarta: ({ G, ctx, events }, cardId: string) => {
+          const player = G.giocatori[ctx.currentPlayer];
+          if (!player || !player.haPescato) return;
+
+          const cardIndex = player.mano.findIndex(c => c.id === cardId);
+          if (cardIndex !== -1) {
+            const [cartaScartata] = player.mano.splice(cardIndex, 1);
+            G.monteScarti.push(cartaScartata);
+            events.endTurn();
+          }
+        },
+      },
+    },
+  },
+};
