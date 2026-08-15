@@ -1,6 +1,6 @@
 import type { Game } from 'boardgame.io';
 import { costruisciMazzoOrdinato, shuffleEmpirico, tagliaSemplice } from './shuffle';
-import type { Carta } from './shuffle';
+import type { Carta, Rng } from './shuffle';
 import { determinaVincitoreSorteggio } from './sorteggio';
 import { REGOLE_BURRACO_ITALIANO } from './regole-varianti';
 import type { RegoleVariante } from './regole-varianti';
@@ -76,9 +76,9 @@ const setup = (): G => {
 // distribuzione di 1 carta scoperta a testa. Se c'è parità, il chiamante
 // (la move) ripete semplicemente richiamando questa funzione di nuovo.
 // ----------------------------------------------------------------------------
-function eseguiCicloSorteggio(mazzo: Carta[], numPlayers: number): { mazzoRimanente: Carta[]; carteSorteggio: Record<string, Carta> } {
-  let mazzoMescolato = shuffleEmpirico(mazzo);
-  mazzoMescolato = tagliaSemplice(mazzoMescolato);
+function eseguiCicloSorteggio(mazzo: Carta[], numPlayers: number, rng: Rng): { mazzoRimanente: Carta[]; carteSorteggio: Record<string, Carta> } {
+  let mazzoMescolato = shuffleEmpirico(mazzo, undefined, rng);
+  mazzoMescolato = tagliaSemplice(mazzoMescolato, rng);
 
   const carteSorteggio: Record<string, Carta> = {};
   const mazzoRimanente = [...mazzoMescolato];
@@ -142,12 +142,12 @@ function distribuisci(mazzoMescolato: Carta[], numPlayers: number): StatoDistrib
 // 🔀 Reinserisce le carte di sorteggio nel mazzo in posizioni casuali
 // distinte (vedi FLUSSO_GIOCO.md sezione 2.2).
 // ----------------------------------------------------------------------------
-function reinserisciCarteSorteggio(mazzo: Carta[], carteSorteggio: Record<string, Carta>): Carta[] {
+function reinserisciCarteSorteggio(mazzo: Carta[], carteSorteggio: Record<string, Carta>, rng: Rng): Carta[] {
   let risultato = [...mazzo];
   const carte = Object.values(carteSorteggio);
 
   for (const carta of carte) {
-    const posizione = Math.floor(Math.random() * (risultato.length + 1));
+    const posizione = Math.floor(rng() * (risultato.length + 1));
     risultato = [...risultato.slice(0, posizione), carta, ...risultato.slice(posizione)];
   }
 
@@ -157,6 +157,12 @@ function reinserisciCarteSorteggio(mazzo: Carta[], carteSorteggio: Record<string
 export const BurracoGame: Game<G> = {
   name: 'burraco',
 
+  // Seed del PRNG di boardgame.io: rende lo shuffle deterministico e
+  // ripetibile (utile in debug e per replay). Cambialo per ottenere una
+  // partita con mescolamento diverso. Il framework lo passa a `random`
+  // nelle moves (vedi boardgameio-docs/random.md sezione "Seed").
+  seed: 42,
+
   setup: () => setup(),
 
   phases: {
@@ -164,17 +170,21 @@ export const BurracoGame: Game<G> = {
       start: true,
       moves: {
         // Esegue (o ri-esegue, in caso di parità) un ciclo di sorteggio.
-        eseguiSorteggio: ({ G, ctx }) => {
+        eseguiSorteggio: ({ G, ctx, random }) => {
+          // random di boardgame.io: PRNG seedato dal framework, puro e
+          // replicabile lato server (vedi boardgameio-docs/random.md).
+          const rng: Rng = () => random.Number();
+
           // Se questo è un RETRY dopo una parità, le 4 carte del tentativo
           // precedente sono ancora "fuori" dal mazzo (in G.carteSorteggio) e
           // vanno reinserite prima di procedere, altrimenti si perdono e il
           // mazzo si riduce ad ogni retry.
           let mazzoDiPartenza = G.mazzo;
           if (G.carteSorteggio && !G.giocatoreDiManoId) {
-            mazzoDiPartenza = reinserisciCarteSorteggio(G.mazzo, G.carteSorteggio);
+            mazzoDiPartenza = reinserisciCarteSorteggio(G.mazzo, G.carteSorteggio, rng);
           }
 
-          const { mazzoRimanente, carteSorteggio } = eseguiCicloSorteggio(mazzoDiPartenza, ctx.numPlayers);
+          const { mazzoRimanente, carteSorteggio } = eseguiCicloSorteggio(mazzoDiPartenza, ctx.numPlayers, rng);
           const risultato = determinaVincitoreSorteggio(carteSorteggio);
 
           G.mazzo = mazzoRimanente;
@@ -193,11 +203,13 @@ export const BurracoGame: Game<G> = {
         // Non serve chiamare events.endPhase() esplicitamente: endIf (sotto)
         // controlla automaticamente G.sorteggioCompletato dopo questa move
         // e attiva la transizione a 'gioco' da solo.
-        confermaSorteggio: ({ G, ctx }) => {
+        confermaSorteggio: ({ G, ctx, random }) => {
           if (!G.giocatoreDiManoId || !G.carteSorteggio) return;
 
-          const mazzoConCarteReinserite = reinserisciCarteSorteggio(G.mazzo, G.carteSorteggio);
-          const mazzoRimescolato = shuffleEmpirico(mazzoConCarteReinserite);
+          const rng: Rng = () => random.Number();
+
+          const mazzoConCarteReinserite = reinserisciCarteSorteggio(G.mazzo, G.carteSorteggio, rng);
+          const mazzoRimescolato = shuffleEmpirico(mazzoConCarteReinserite, undefined, rng);
 
           const statoDistribuito = distribuisci(mazzoRimescolato, ctx.numPlayers);
 
