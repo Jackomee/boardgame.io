@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Client } from 'boardgame.io/react';
 import { BurracoGame } from './game';
 import type { Carta } from './game';
@@ -6,69 +6,128 @@ import { ordinaMano } from './ordinamento';
 import type { CriterioOrdinamento, DirezioneOrdinamento } from './ordinamento';
 import { pathCartaSvg, pathDorsoSvg } from './carte-svg';
 
+// ============================================================================
 // 🎨 Componente visivo per una singola carta (fronte)
-const ComponenteCarta = ({ carta, alClic, selezionata }: { carta: Carta; alClic?: () => void; selezionata?: boolean }) => {
+// ============================================================================
+const ComponenteCarta = ({
+  carta,
+  alClic,
+  selezionata,
+  ruotata90 = false,
+  customStyle,
+}: {
+  carta: Carta;
+  alClic?: () => void;
+  selezionata?: boolean;
+  ruotata90?: boolean;
+  customStyle?: React.CSSProperties;
+}) => {
+  if (ruotata90) {
+    return (
+      <div
+        className={`burraco-card-rotated-wrapper ${alClic ? 'burraco-card-interactive' : ''}`}
+        onClick={alClic}
+        style={customStyle}
+      >
+        <img
+          src={pathCartaSvg(carta)}
+          alt={`${carta.tipo === 'Jolly' ? 'Jolly' : `${carta.valore} di ${carta.seme}`}`}
+          className={`burraco-card burraco-card-rotated-img ${
+            selezionata ? 'burraco-card-selected' : ''
+          }`}
+        />
+      </div>
+    );
+  }
+
   return (
     <img
       src={pathCartaSvg(carta)}
       alt={`${carta.tipo === 'Jolly' ? 'Jolly' : `${carta.valore} di ${carta.seme}`}`}
       onClick={alClic}
-      style={{
-        width: '56px',
-        height: '80px',
-        borderRadius: '6px',
-        margin: '3px',
-        cursor: alClic ? 'pointer' : 'default',
-        boxShadow: selezionata ? '0px 0px 12px #ffeb3b, 0 0 0 3px #ffeb3b' : '1px 1px 4px rgba(0,0,0,0.3)',
-        transform: selezionata ? 'translateY(-10px)' : 'none',
-        transition: 'transform 0.1s ease',
-        userSelect: 'none',
-        backgroundColor: '#fff',
-      }}
+      className={`burraco-card ${alClic ? 'burraco-card-interactive' : ''} ${
+        selezionata ? 'burraco-card-selected' : ''
+      }`}
+      style={customStyle}
     />
   );
 };
 
+// ============================================================================
 // 🂠 Componente per il dorso di una carta (mazzo coperto, pozzetti)
-const ComponenteDorso = ({ carta, larghezza = 56 }: { carta: Carta; larghezza?: number }) => {
+// ============================================================================
+const ComponenteDorso = ({
+  carta,
+  ruotata90 = false,
+  conOmbra = false,
+  customStyle,
+}: {
+  carta: Carta;
+  ruotata90?: boolean;
+  conOmbra?: boolean;
+  customStyle?: React.CSSProperties;
+}) => {
+  if (ruotata90) {
+    return (
+      <div className="burraco-card-rotated-wrapper" style={customStyle}>
+        <img
+          src={pathDorsoSvg(carta)}
+          alt="Carta coperta"
+          className={`burraco-card burraco-card-rotated-img ${conOmbra ? 'pozzetto-card-shadow' : ''}`}
+        />
+      </div>
+    );
+  }
+
   return (
     <img
       src={pathDorsoSvg(carta)}
       alt="Carta coperta"
-      style={{
-        width: `${larghezza}px`,
-        height: `${larghezza * (336 / 240)}px`, // stesso rapporto d'aspetto del set SVG
-        borderRadius: '6px',
-        boxShadow: '1px 1px 4px rgba(0,0,0,0.3)',
-        userSelect: 'none',
-      }}
+      className={`burraco-card ${conOmbra ? 'pozzetto-card-shadow' : ''}`}
+      style={customStyle}
     />
   );
 };
 
+// ============================================================================
 // 🔘 Stato di toggle ordinamento
+// ============================================================================
 interface StatoOrdinamento {
   criterio: CriterioOrdinamento | null;
   direzione: DirezioneOrdinamento;
 }
 
-// 🀄 Blocco che mostra la mano di UN giocatore, con pulsanti di ordinamento
+// ============================================================================
+// 🀄 Blocco che mostra la mano di UN giocatore con posizionamento dei tasti:
+// - Giocatore a Sinistra: tasti in BASSO
+// - Giocatore in Alto: tasti a SINISTRA
+// - Giocatore a Destra: tasti in ALTO
+// - Giocatore in Basso: tasti a DESTRA
+// ============================================================================
 const ManoGiocatore = ({
   etichetta,
   mano,
   interattiva,
   haPescato,
+  isTurnoAttivo,
   onScarta,
+  orientamento = 'orizzontale',
+  posPulsantiOrdinamento = 'destra',
 }: {
   etichetta: string;
   mano: Carta[];
   interattiva: boolean;
   haPescato?: boolean;
+  isTurnoAttivo?: boolean;
   onScarta?: (cardId: string) => void;
+  orientamento?: 'orizzontale' | 'verticale';
+  posPulsantiOrdinamento?: 'destra' | 'sinistra' | 'sopra' | 'sotto';
 }) => {
   const [stato, setStato] = useState<StatoOrdinamento>({ criterio: null, direzione: 'discendente' });
+  const [cartaSelezionataId, setCartaSelezionataId] = useState<string | null>(null);
 
   const manoVisualizzata = stato.criterio ? ordinaMano(mano, stato.criterio, stato.direzione) : mano;
+  const verticale = orientamento === 'verticale';
 
   const alClicOrdinamento = (criterio: CriterioOrdinamento) => {
     setStato(prev => {
@@ -77,221 +136,512 @@ const ManoGiocatore = ({
     });
   };
 
+  // Sovrapposizione orizzontale (Alto / Basso)
+  const overlapH =
+    mano.length > 5
+      ? -Math.min(42, Math.max(16, 12 + (mano.length - 5) * 2))
+      : 4;
+
+  // Sovrapposizione verticale per carte ruotate di 90° (Est / Ovest)
+  const overlapV =
+    mano.length > 3
+      ? -Math.min(36, Math.max(16, 12 + (mano.length - 3) * 2))
+      : 3;
+
+  const handleCardClick = (cartaId: string) => {
+    if (!interattiva || !onScarta) return;
+
+    if (!haPescato) {
+      alert('Il giocatore attivo deve prima pescare o raccogliere gli scarti!');
+      return;
+    }
+
+    if (cartaSelezionataId === cartaId) {
+      onScarta(cartaId);
+      setCartaSelezionataId(null);
+    } else {
+      setCartaSelezionataId(cartaId);
+    }
+  };
+
+  // Pulsanti di ordinamento grafici
+  const pulsantiOrdinamento = (
+    <div className="sort-buttons-row">
+      <button
+        onClick={() => alClicOrdinamento('valore')}
+        className={`sort-btn ${stato.criterio === 'valore' ? 'sort-btn-active' : 'sort-btn-inactive'}`}
+        title="Ordina per valore"
+      >
+        Val {stato.criterio === 'valore' ? (stato.direzione === 'discendente' ? '↓' : '↑') : ''}
+      </button>
+      <button
+        onClick={() => alClicOrdinamento('seme')}
+        className={`sort-btn ${stato.criterio === 'seme' ? 'sort-btn-active' : 'sort-btn-inactive'}`}
+        title="Ordina per seme"
+      >
+        Seme {stato.criterio === 'seme' ? (stato.direzione === 'discendente' ? '↓' : '↑') : ''}
+      </button>
+    </div>
+  );
+
+  // Badge con nome del giocatore e conteggio carte
+  const badgeGiocatore = (
+    <div className="player-badge-container">
+      {isTurnoAttivo && <span className="player-active-dot" />}
+      <span className={`player-label ${isTurnoAttivo ? 'player-label-active' : ''}`}>
+        {etichetta}
+      </span>
+      <span className="player-card-count">
+        {mano.length}
+      </span>
+    </div>
+  );
+
   return (
-    <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '8px', padding: '10px', minWidth: '320px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <h4 style={{ color: '#fff', margin: 0, fontFamily: 'sans-serif', fontSize: '15px' }}>
-          {etichetta} ({mano.length})
-        </h4>
-        <div style={{ display: 'flex', gap: '6px' }}>
-          <button
-            onClick={() => alClicOrdinamento('valore')}
-            style={{
-              fontSize: '11px', padding: '4px 8px', borderRadius: '4px', border: 'none', cursor: 'pointer',
-              background: stato.criterio === 'valore' ? '#ffeb3b' : '#eee',
-              fontWeight: stato.criterio === 'valore' ? 'bold' : 'normal',
-            }}
-          >
-            Valore {stato.criterio === 'valore' ? (stato.direzione === 'discendente' ? '↓' : '↑') : ''}
-          </button>
-          <button
-            onClick={() => alClicOrdinamento('seme')}
-            style={{
-              fontSize: '11px', padding: '4px 8px', borderRadius: '4px', border: 'none', cursor: 'pointer',
-              background: stato.criterio === 'seme' ? '#ffeb3b' : '#eee',
-              fontWeight: stato.criterio === 'seme' ? 'bold' : 'normal',
-            }}
-          >
-            Seme {stato.criterio === 'seme' ? (stato.direzione === 'discendente' ? '↓' : '↑') : ''}
-          </button>
-        </div>
-      </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap' }}>
-        {manoVisualizzata.map(carta => (
-          <ComponenteCarta
-            key={carta.id}
-            carta={carta}
-            alClic={
-              interattiva && onScarta
-                ? () => {
-                    if (haPescato) onScarta(carta.id);
-                    else alert('Il giocatore attivo deve prima pescare o raccogliere per poter scartare!');
-                  }
-                : undefined
-            }
-          />
-        ))}
-      </div>
+    <div
+      className={`hand-box ${verticale ? 'hand-box-vertical' : 'hand-box-horizontal'} ${
+        isTurnoAttivo ? 'hand-box-active' : ''
+      }`}
+    >
+      {/* ============ ORIENTAMENTO VERTICALE (Sinistra / Destra) ============ */}
+      {verticale ? (
+        <>
+          {/* SEZIONE IN ALTO */}
+          <div className="hand-panel-top">
+            {badgeGiocatore}
+            {/* Tasti in alto (per Giocatore a Destra) */}
+            {posPulsantiOrdinamento === 'sopra' && pulsantiOrdinamento}
+          </div>
+
+          {/* Area Carte ruotate di 90° */}
+          <div className="hand-cards-vertical">
+            {manoVisualizzata.map((carta, index) => {
+              const isSelezionata = cartaSelezionataId === carta.id;
+              return (
+                <ComponenteCarta
+                  key={carta.id}
+                  carta={carta}
+                  ruotata90={true}
+                  selezionata={isSelezionata}
+                  customStyle={{
+                    marginTop: index > 0 ? `${overlapV}px` : undefined,
+                    zIndex: isSelezionata ? 50 : index + 1,
+                  }}
+                  alClic={interattiva && onScarta ? () => handleCardClick(carta.id) : undefined}
+                />
+              );
+            })}
+          </div>
+
+          {/* Tasti in basso (per Giocatore a Sinistra) */}
+          {posPulsantiOrdinamento === 'sotto' && (
+            <div className="hand-panel-bottom">
+              {pulsantiOrdinamento}
+            </div>
+          )}
+        </>
+      ) : (
+        /* ============ ORIENTAMENTO ORIZZONTALE (Alto / Basso) ============ */
+        <>
+          {/* SEZIONE A SINISTRA */}
+          <div className="hand-panel-left">
+            {badgeGiocatore}
+            {posPulsantiOrdinamento === 'sinistra' && pulsantiOrdinamento}
+          </div>
+
+          {/* Area Carte affiancate al centro */}
+          <div className="hand-cards-horizontal">
+            {manoVisualizzata.map((carta, index) => {
+              const isSelezionata = cartaSelezionataId === carta.id;
+              return (
+                <ComponenteCarta
+                  key={carta.id}
+                  carta={carta}
+                  selezionata={isSelezionata}
+                  customStyle={{
+                    marginLeft: index > 0 ? `${overlapH}px` : undefined,
+                    zIndex: isSelezionata ? 50 : index + 1,
+                  }}
+                  alClic={interattiva && onScarta ? () => handleCardClick(carta.id) : undefined}
+                />
+              );
+            })}
+          </div>
+
+          {/* SEZIONE A DESTRA (per Giocatore in Basso / Sud) */}
+          {posPulsantiOrdinamento === 'destra' && (
+            <div className="hand-panel-right">
+              {pulsantiOrdinamento}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 };
 
-// 🎲 Vista della FASE SORTEGGIO: bottone per avviare/ripetere, carte
-// scoperte per ciascun giocatore, popup di risultato con click per
-// confermare e passare alla distribuzione normale.
-const VistaSorteggio = ({ G, ctx, moves }: any) => {
+// ============================================================================
+// 🎲 Vista della FASE SORTEGGIO:
+// Lo specchietto delle 4 carte estratte rimane SEMPRE visibile e mai coperto!
+// ============================================================================
+const VistaSorteggio = ({ G, moves }: any) => {
   const cardinali = ['Nord', 'Est', 'Sud', 'Ovest'];
   const haCarteSorteggio = !!G.carteSorteggio;
   const cePariMerito = haCarteSorteggio && !G.giocatoreDiManoId;
   const cVincitore = !!G.giocatoreDiManoId;
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'sans-serif', backgroundColor: '#2e7d32', minHeight: '100vh', color: '#fff', boxSizing: 'border-box' }}>
-      <h2>🎲 Sorteggio — determinazione del giocatore di mano</h2>
+    <div className="burraco-board-viewport sorteggio-viewport">
+      <div className="sorteggio-modal-card">
+        <h2 className="title-cinzel sorteggio-title">
+          🎲 Sorteggio Burraco
+        </h2>
+        <p className="sorteggio-subtitle">
+          Determinazione del giocatore di mano iniziale estraendo una carta per ciascuna posizione.
+        </p>
 
-      <div style={{ background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '8px', marginBottom: '20px' }}>
-        <p>🎴 Mazzo: <strong>{G.mazzo.length}</strong> carte</p>
-      </div>
+        <div className="sorteggio-deck-badge">
+          <span>🎴</span>
+          <strong style={{ color: 'var(--gold-primary)' }}>{G.mazzo.length} carte</strong>
+        </div>
 
-      {!haCarteSorteggio && (
-        <button
-          onClick={() => moves.eseguiSorteggio()}
-          style={{ padding: '12px 24px', fontSize: '16px', borderRadius: '8px', border: 'none', cursor: 'pointer', fontWeight: 'bold', marginBottom: '20px' }}
-        >
-          Avvia sorteggio
-        </button>
-      )}
-
-      {cePariMerito && (
-        <div style={{ background: 'rgba(255,235,59,0.2)', border: '2px solid #ffeb3b', padding: '12px', borderRadius: '8px', marginBottom: '20px' }}>
-          <p><strong>Parità!</strong> Bisogna ripetere il sorteggio.</p>
+        {/* Pulsante Iniziale di Avvio */}
+        {!haCarteSorteggio && (
           <button
             onClick={() => moves.eseguiSorteggio()}
-            style={{ padding: '10px 20px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+            className="btn-gold-primary"
+            style={{ marginTop: '4px' }}
           >
-            Ripeti sorteggio
+            Avvia Sorteggio
           </button>
-        </div>
-      )}
+        )}
 
-      {haCarteSorteggio && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', maxWidth: '500px' }}>
-          {cardinali.map((nome, i) => {
-            const idGiocatore = i.toString();
-            const carta = G.carteSorteggio[idGiocatore];
-            const eVincitore = idGiocatore === G.giocatoreDiManoId;
-            return (
-              <div key={i} style={{ textAlign: 'center' }}>
-                <p style={{ fontSize: '13px', margin: '0 0 6px 0', fontWeight: eVincitore ? 'bold' : 'normal', color: eVincitore ? '#ffeb3b' : '#fff' }}>
-                  {nome}
-                </p>
-                {carta && <ComponenteCarta carta={carta} />}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Popup risultato: click per confermare e procedere alla distribuzione */}
-      {cVincitore && (
-        <div
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100,
-          }}
-          onClick={() => moves.confermaSorteggio()}
-        >
-          <div style={{ background: '#fff', color: '#000', padding: '32px 48px', borderRadius: '12px', textAlign: 'center', cursor: 'pointer' }}>
-            <h3 style={{ margin: '0 0 8px 0' }}>Il giocatore di mano è:</h3>
-            <p style={{ fontSize: '24px', fontWeight: 'bold', margin: 0 }}>
-              {cardinali[Number(G.giocatoreDiManoId)]} (Giocatore {G.giocatoreDiManoId})
-            </p>
-            <p style={{ fontSize: '12px', opacity: 0.6, marginTop: '16px' }}>Clicca per continuare</p>
+        {/* ============ SPECCHIETTO ESTRAZIONE CARTE (SEMPRE VISIBILE) ============ */}
+        {haCarteSorteggio && (
+          <div className="sorteggio-grid-cards">
+            {cardinali.map((nome, i) => {
+              const idGiocatore = i.toString();
+              const carta = G.carteSorteggio[idGiocatore];
+              const eVincitore = idGiocatore === G.giocatoreDiManoId;
+              return (
+                <div
+                  key={i}
+                  className={`sorteggio-slot ${eVincitore ? 'sorteggio-slot-winner' : ''}`}
+                >
+                  <p className={`sorteggio-player-label ${eVincitore ? 'sorteggio-player-label-winner' : ''}`}>
+                    {nome} {eVincitore ? '👑' : ''}
+                  </p>
+                  {carta && <ComponenteCarta carta={carta} selezionata={eVincitore} />}
+                </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+        )}
+
+        {/* Caso di Parità */}
+        {cePariMerito && (
+          <div className="sorteggio-parity-box">
+            <p style={{ color: '#ffe082', fontWeight: 600, fontSize: '13px' }}>
+              ⚠️ Parità nel valore più alto! Bisogna ripetere il sorteggio.
+            </p>
+            <button
+              onClick={() => moves.eseguiSorteggio()}
+              style={{
+                padding: '6px 16px',
+                borderRadius: '6px',
+                border: 'none',
+                cursor: 'pointer',
+                fontWeight: 700,
+                background: '#ffc107',
+                color: '#000',
+              }}
+            >
+              Ripeti Sorteggio
+            </button>
+          </div>
+        )}
+
+        {/* ============ RISULTATO SORTEGGIO SOTTO LE CARTE ============ */}
+        {cVincitore && (
+          <div className="sorteggio-winner-banner">
+            <span style={{ fontSize: 'clamp(11px, 0.85vw, 12px)', color: 'var(--text-gold)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Il Giocatore di Mano è:
+            </span>
+            <div style={{ fontSize: 'clamp(18px, 1.8vw, 24px)', fontWeight: 800, color: 'var(--gold-primary)' }}>
+              👑 {cardinali[Number(G.giocatoreDiManoId)]} (Giocatore {G.giocatoreDiManoId})
+            </div>
+            <button
+              onClick={() => moves.confermaSorteggio()}
+              className="btn-gold-primary"
+              style={{ marginTop: '4px', fontSize: 'clamp(12px, 1vw, 14px)' }}
+            >
+              Inizia Partita (Distribuisci Carte) 👉
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
 
-// 🖥️ Board di gioco normale (fase "gioco"), dopo il sorteggio.
-const TavoloBurraco = ({ G, ctx, moves }: any) => {
-  const cardinali = ['Nord', 'Est', 'Sud', 'Ovest'];
+// ============================================================================
+// 🖥️ Board di gioco principale (fase "gioco")
+// ============================================================================
+const TavoloBurraco = ({ G, ctx, moves, playerID }: any) => {
   const idAttivo = ctx.currentPlayer;
   const haPescatoAttivo = G.giocatori[idAttivo]?.haPescato;
-  const cartaCoperta = G.mazzo[0]; // usata solo per determinare il dorso da mostrare
+  const cartaCoperta = G.mazzo[0];
+
+  // Vista centrica: il giocatore client è SEMPRE in basso (giocatoreBasso = idClient)
+  const idClient = playerID ?? '0';
+  const numPlayers = 4;
+  const offset = Number(idClient);
+  const giocatoreBasso = idClient;
+  const giocatoreSinistra = ((offset + 1) % numPlayers).toString();
+  const giocatoreAlto = ((offset + 2) % numPlayers).toString();
+  const giocatoreDestra = ((offset + 3) % numPlayers).toString();
+
+  const nomiCardinali: Record<string, string> = {
+    '0': 'Nord',
+    '1': 'Est',
+    '2': 'Sud',
+    '3': 'Ovest',
+  };
+
+  const getNomePosizione = (id: string, relativo: string) => {
+    const cardinale = nomiCardinali[id] || `G${id}`;
+    return `${relativo} (${cardinale})`;
+  };
+
+  // Tracciamento raccolta pozzetti
+  const haPresoPozzettoNS = G.giocatori['0']?.haPresoPozzetto || G.giocatori['2']?.haPresoPozzetto;
+  const haPresoPozzettoEO = G.giocatori['1']?.haPresoPozzetto || G.giocatori['3']?.haPresoPozzetto;
+  const primaCoppiaPozzetto = haPresoPozzettoNS ? 'N/S' : haPresoPozzettoEO ? 'E/O' : 'N/S';
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'sans-serif', backgroundColor: '#2e7d32', minHeight: '100vh', color: '#fff', boxSizing: 'border-box' }}>
-      <h2>🃏 Burraco — Tavolo di gioco</h2>
-
-      <div style={{ background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '8px', marginBottom: '16px' }}>
-        <p> Turno del Giocatore: <strong>{idAttivo}</strong></p>
-      </div>
-
-      <div style={{ display: 'flex', gap: '24px', marginBottom: '20px', alignItems: 'flex-start' }}>
-        {/* Mazzo */}
-        <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '13px', margin: '0 0 6px 0' }}>Mazzo ({G.mazzo.length})</p>
-          {cartaCoperta ? (
-            <div onClick={() => !haPescatoAttivo && G.mazzo.length > 0 && moves.pescaCarta()} style={{ cursor: haPescatoAttivo ? 'default' : 'pointer' }}>
-              <ComponenteDorso carta={cartaCoperta} />
-            </div>
-          ) : (
-            <p style={{ fontSize: '12px', opacity: 0.6 }}>Vuoto</p>
-          )}
+    <div className="burraco-board-viewport">
+      {/* ============ BARRA SUPERIORE (HUD / STATO) ============ */}
+      <header className="board-header">
+        <div className="board-header-title">
+          <span className="title-cinzel board-header-title-text">
+            🃏 Burraco Italiano
+          </span>
         </div>
 
-        {/* Monte scarti */}
-        <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '13px', margin: '0 0 6px 0' }}>Monte Scarti ({G.monteScarti.length})</p>
-          <div
-            onClick={() => !haPescatoAttivo && G.monteScarti.length > 0 && moves.raccogliScarti()}
-            style={{ display: 'flex', flexWrap: 'wrap', cursor: haPescatoAttivo ? 'default' : 'pointer', minHeight: '80px' }}
-          >
-            {G.monteScarti.map((carta: Carta) => <ComponenteCarta key={carta.id} carta={carta} />)}
+        {/* Turno Attivo Indicator */}
+        <div
+          className={`turn-badge turn-badge-pulsing ${
+            idAttivo === idClient ? 'turn-badge-active-player' : 'turn-badge-other-player'
+          }`}
+        >
+          <span
+            className={`turn-indicator-dot ${
+              idAttivo === idClient ? 'turn-dot-active' : 'turn-dot-other'
+            }`}
+          />
+          <span>
+            {idAttivo === idClient
+              ? `È IL TUO TURNO (G${idAttivo}) — ${haPescatoAttivo ? 'Scegli carta da scartare o cala' : 'Pesca o raccogli'}`
+              : `Turno di: G${idAttivo} (${nomiCardinali[idAttivo] || ''})`}
+          </span>
+        </div>
+
+        <div className="header-spacer" />
+      </header>
+
+      {/* ============ GRIGLIA PRINCIPALE DEL TAVOLO (Layout a Croce) ============ */}
+      <main className="board-main-grid">
+        {/* GIOCATORE IN ALTO: Tasti di ordinamento a SINISTRA */}
+        <div className="grid-pos-alto">
+          <ManoGiocatore
+            etichetta={getNomePosizione(giocatoreAlto, 'Alto')}
+            mano={G.giocatori[giocatoreAlto]?.mano || []}
+            interattiva={giocatoreAlto === idAttivo}
+            haPescato={haPescatoAttivo}
+            isTurnoAttivo={giocatoreAlto === idAttivo}
+            onScarta={giocatoreAlto === idAttivo ? (cardId: string) => moves.scartaCarta(cardId) : undefined}
+            orientamento="orizzontale"
+            posPulsantiOrdinamento="sinistra"
+          />
+        </div>
+
+        {/* GIOCATORE A SINISTRA: Tasti di ordinamento in BASSO */}
+        <div className="grid-pos-sx">
+          <ManoGiocatore
+            etichetta={getNomePosizione(giocatoreSinistra, 'Sinistra')}
+            mano={G.giocatori[giocatoreSinistra]?.mano || []}
+            interattiva={giocatoreSinistra === idAttivo}
+            haPescato={haPescatoAttivo}
+            isTurnoAttivo={giocatoreSinistra === idAttivo}
+            onScarta={giocatoreSinistra === idAttivo ? (cardId: string) => moves.scartaCarta(cardId) : undefined}
+            orientamento="verticale"
+            posPulsantiOrdinamento="sotto"
+          />
+        </div>
+
+        {/* GIOCATORE A DESTRA: Tasti di ordinamento in ALTO */}
+        <div className="grid-pos-dx">
+          <ManoGiocatore
+            etichetta={getNomePosizione(giocatoreDestra, 'Destra')}
+            mano={G.giocatori[giocatoreDestra]?.mano || []}
+            interattiva={giocatoreDestra === idAttivo}
+            haPescato={haPescatoAttivo}
+            isTurnoAttivo={giocatoreDestra === idAttivo}
+            onScarta={giocatoreDestra === idAttivo ? (cardId: string) => moves.scartaCarta(cardId) : undefined}
+            orientamento="verticale"
+            posPulsantiOrdinamento="sopra"
+          />
+        </div>
+
+        {/* GIOCATORE IN BASSO: Tasti di ordinamento a DESTRA */}
+        <div className="grid-pos-basso">
+          <ManoGiocatore
+            etichetta={`${getNomePosizione(giocatoreBasso, 'Basso')} (TU)`}
+            mano={G.giocatori[giocatoreBasso]?.mano || []}
+            interattiva={giocatoreBasso === idAttivo}
+            haPescato={haPescatoAttivo}
+            isTurnoAttivo={giocatoreBasso === idAttivo}
+            onScarta={giocatoreBasso === idAttivo ? (cardId: string) => moves.scartaCarta(cardId) : undefined}
+            orientamento="orizzontale"
+            posPulsantiOrdinamento="destra"
+          />
+        </div>
+
+        {/* ============ CENTRO: Linee di calata + Fascia Mazzo / Scarti / Pozzetti ============ */}
+        <div className="grid-pos-centro">
+          {/* Zona Superiore Centro: Due riquadri per le combinazioni calate */}
+          <div className="center-melds-row">
+            {/* Tua Linea */}
+            <div className="meld-line-card">
+              <p className="meld-line-header">
+                🛡️ La tua linea (Basso + Alto)
+              </p>
+              <div className="meld-line-empty">
+                —
+              </div>
+            </div>
+
+            {/* Linea Avversaria */}
+            <div className="meld-line-card">
+              <p className="meld-line-header">
+                ⚔️ Linea avversaria (Sinistra + Destra)
+              </p>
+              <div className="meld-line-empty">
+                —
+              </div>
+            </div>
+          </div>
+
+          {/* Fascia Inferiore Centro: Mazzo, Monte Scarti, Pozzetti */}
+          <div className="center-bottom-bar">
+            {/* MAZZO */}
+            <div
+              className={`deck-section ${
+                !haPescatoAttivo && G.mazzo.length > 0 && idAttivo === idClient ? 'deck-section-interactive' : ''
+              }`}
+              onClick={() => !haPescatoAttivo && G.mazzo.length > 0 && moves.pescaCarta()}
+              title={!haPescatoAttivo && idAttivo === idClient ? 'Clicca per pescare' : undefined}
+            >
+              {cartaCoperta ? (
+                <div
+                  className={`deck-card-wrapper ${
+                    !haPescatoAttivo && idAttivo === idClient ? 'deck-card-wrapper-hoverable' : ''
+                  }`}
+                >
+                  <ComponenteDorso carta={cartaCoperta} conOmbra={true} />
+
+                  {/* 🔢 Contatore numerico in basso a destra */}
+                  <span className="deck-counter-corner">
+                    {G.mazzo.length}
+                  </span>
+
+                  {!haPescatoAttivo && idAttivo === idClient && (
+                    <span className="deck-pesca-pill">
+                      PESCA
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="discard-empty-slot" />
+              )}
+            </div>
+
+            {/* MONTE SCARTI */}
+            <div
+              className={`discard-section ${
+                !haPescatoAttivo && G.monteScarti.length > 0 && idAttivo === idClient ? 'discard-section-interactive' : ''
+              }`}
+              onClick={() => !haPescatoAttivo && G.monteScarti.length > 0 && moves.raccogliScarti()}
+              title={!haPescatoAttivo && G.monteScarti.length > 0 && idAttivo === idClient ? 'Clicca per raccogliere' : undefined}
+            >
+              {G.monteScarti.length === 0 ? (
+                <div className="discard-empty-slot" />
+              ) : (
+                G.monteScarti.map((carta: Carta, index: number) => {
+                  const scartiOverlap =
+                    G.monteScarti.length > 3
+                      ? -Math.min(36, Math.max(16, 12 + (G.monteScarti.length - 3) * 1.5))
+                      : 3;
+                  return (
+                    <ComponenteCarta
+                      key={carta.id}
+                      carta={carta}
+                      customStyle={{
+                        marginLeft: index > 0 ? `${scartiOverlap}px` : undefined,
+                        zIndex: index + 1,
+                      }}
+                    />
+                  );
+                })
+              )}
+            </div>
+
+            {/* POZZETTI */}
+            <div className="pozzetti-area">
+              {/* Stato 1: Entrambi i pozzetti sono presenti */}
+              {G.pozzetto1.length > 0 && G.pozzetto2.length > 0 && (
+                <>
+                  <div className="pozzetto-p1-layer">
+                    <ComponenteDorso carta={G.pozzetto1[0]} conOmbra={true} />
+                  </div>
+                  <div className="pozzetto-p2-layer">
+                    <ComponenteDorso carta={G.pozzetto2[0]} ruotata90={true} conOmbra={true} />
+                  </div>
+                </>
+              )}
+
+              {/* Stato 2: Un solo pozzetto rimasto (P2 raccolto, P1 presente) */}
+              {G.pozzetto1.length > 0 && G.pozzetto2.length === 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', zIndex: 2 }}>
+                  <ComponenteDorso carta={G.pozzetto1[0]} conOmbra={true} />
+                  <div className="pozzetto-pickup-badge">
+                    1° pozzetto raccolto da: <strong>{primaCoppiaPozzetto}</strong>
+                  </div>
+                </div>
+              )}
+
+              {/* Stato 3: Entrambi i pozzetti raccolti */}
+              {G.pozzetto1.length === 0 && G.pozzetto2.length === 0 && (
+                <div className="pozzetto-empty-slot">
+                  <span style={{ fontSize: 'clamp(9px, 0.75vw, 10px)', color: 'var(--text-gold)', opacity: 0.9 }}>
+                    Pozzetti raccolti da:
+                  </span>
+                  <strong style={{ color: 'var(--gold-primary)', fontSize: 'clamp(11px, 0.85vw, 13px)', marginTop: '2px' }}>
+                    N/S & E/O
+                  </strong>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-
-        {/* Pozzetti */}
-        <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '13px', margin: '0 0 6px 0' }}>Pozzetto 1 ({G.pozzetto1.length})</p>
-          {G.pozzetto1.length > 0 ? <ComponenteDorso carta={G.pozzetto1[0]} larghezza={44} /> : <p style={{ fontSize: '11px', opacity: 0.6 }}>Preso</p>}
-        </div>
-        <div style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '13px', margin: '0 0 6px 0' }}>Pozzetto 2 ({G.pozzetto2.length})</p>
-          {G.pozzetto2.length > 0 ? <ComponenteDorso carta={G.pozzetto2[0]} larghezza={44} /> : <p style={{ fontSize: '11px', opacity: 0.6 }}>Preso</p>}
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
-        <button
-          disabled={haPescatoAttivo || G.mazzo.length === 0}
-          onClick={() => moves.pescaCarta()}
-          style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-        >
-          {haPescatoAttivo ? 'Hai già pescato' : `Pesca (Giocatore ${idAttivo})`}
-        </button>
-        <button
-          disabled={haPescatoAttivo || G.monteScarti.length === 0}
-          onClick={() => moves.raccogliScarti()}
-          style={{ padding: '8px 16px', borderRadius: '6px', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-        >
-          Raccogli Scarti
-        </button>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(320px, 1fr))', gap: '16px' }}>
-        {cardinali.map((nome, i) => {
-          const idGiocatore = i.toString();
-          const eAttivo = idGiocatore === idAttivo;
-          return (
-            <ManoGiocatore
-              key={i}
-              etichetta={`${nome} — Giocatore ${i}${eAttivo ? ' (ATTIVO)' : ''}`}
-              mano={G.giocatori[idGiocatore]?.mano || []}
-              interattiva={eAttivo}
-              haPescato={haPescatoAttivo}
-              onScarta={eAttivo ? (cardId: string) => moves.scartaCarta(cardId) : undefined}
-            />
-          );
-        })}
-      </div>
+      </main>
     </div>
   );
 };
 
+// ============================================================================
 // 🧭 Router tra fase sorteggio e fase gioco, in base a ctx.phase
+// ============================================================================
 const TavoloConFasi = (props: any) => {
   if (props.ctx.phase === 'sorteggio') {
     return <VistaSorteggio {...props} />;

@@ -1,0 +1,819 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* ============================================================================
+   🃏 BURRACO ITALIANO — DESIGN SYSTEM & STYLESHEET
+   Unico file CSS per layout, temi, componenti di gioco, carte e animazioni.
+   ============================================================================ */
+
+/* ----------------------------------------------------------------------------
+   1. DESIGN TOKENS & VARIABLES
+   ---------------------------------------------------------------------------- */
+:root {
+  /* Feltro e Tavolo */
+  --felt-base: #1b5e20;
+  --felt-light: #2e7d32;
+  --felt-dark: #0d3813;
+  --felt-radial: radial-gradient(circle at 50% 45%, #2a7530 0%, #1c5e22 55%, #0e3b15 100%);
+  --table-border-wood: #26160d;
+  --table-border-inner: rgba(242, 217, 138, 0.35);
+
+  /* Palette Oro & Accenti */
+  --gold-primary: #f2c230;
+  --gold-hover: #ffd54f;
+  --gold-dark: #8a6d1f;
+  --gold-glow: rgba(255, 235, 59, 0.6);
+  --gold-border: rgba(242, 217, 138, 0.3);
+
+  /* Testi & Trasparenze */
+  --text-light: #ffffff;
+  --text-muted: #c8e6c9;
+  --text-gold: #f5e0a3;
+  --bg-dark-panel: rgba(0, 0, 0, 0.32);
+  --bg-dark-glass: rgba(0, 0, 0, 0.45);
+  --glass-border: rgba(255, 255, 255, 0.08);
+
+  /* Dimensioni carte fluide (proporzione poker SVG 240x336 = 1:1.4) */
+  --card-w: clamp(44px, 4.3vw, 68px);
+  --card-h: calc(var(--card-w) * 1.4);
+  --card-radius: calc(var(--card-w) * 0.09);
+
+  /* Tipografia */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-title: 'Cinzel', serif;
+
+  font-family: var(--font-sans);
+  color-scheme: dark;
+  box-sizing: border-box;
+}
+
+*, *::before, *::after {
+  box-sizing: inherit;
+  margin: 0;
+  padding: 0;
+}
+
+/* ----------------------------------------------------------------------------
+   2. GLOBAL LAYOUT & VIEWPORT RESET
+   ---------------------------------------------------------------------------- */
+html, body {
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #0b2910;
+  color: var(--text-light);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#root {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Scrollbar personalizzata ultra-sottile */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(242, 194, 48, 0.4);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 194, 48, 0.7);
+}
+
+.title-cinzel {
+  font-family: var(--font-title);
+  letter-spacing: 0.5px;
+}
+
+/* ----------------------------------------------------------------------------
+   3. CARTE DI GIOCO (STANDARDIZZATE & RUOTATE 90°)
+   ---------------------------------------------------------------------------- */
+.burraco-card {
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: var(--card-radius);
+  background-color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s cubic-bezier(0.2, 0, 0.1, 1), box-shadow 0.15s ease, filter 0.15s ease;
+  will-change: transform;
+  display: block;
+  flex-shrink: 0;
+}
+
+.burraco-card-interactive {
+  cursor: pointer;
+}
+
+.burraco-card-interactive:hover {
+  transform: translateY(-8px) scale(1.05);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5), 0 0 10px rgba(255, 235, 59, 0.4);
+  z-index: 30 !important;
+}
+
+.burraco-card-selected {
+  transform: translateY(-14px) scale(1.08) !important;
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.6), 0 0 0 2.5px var(--gold-primary), 0 0 16px var(--gold-glow) !important;
+  z-index: 40 !important;
+}
+
+/* Wrapper con bounding box esatto per carte ruotate 90° (Est / Ovest) */
+.burraco-card-rotated-wrapper {
+  width: var(--card-h);
+  height: var(--card-w);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+  transition: transform 0.15s cubic-bezier(0.2, 0, 0.1, 1);
+}
+
+.burraco-card-rotated-wrapper.burraco-card-interactive:hover {
+  transform: scale(1.08);
+  z-index: 30 !important;
+}
+
+.burraco-card-rotated-wrapper.burraco-card-interactive:hover .burraco-card {
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.5), 0 0 12px rgba(255, 235, 59, 0.5);
+}
+
+.burraco-card-rotated-img {
+  width: var(--card-w) !important;
+  height: var(--card-h) !important;
+  transform: rotate(90deg);
+  transform-origin: center center;
+  flex-shrink: 0;
+}
+
+/* ----------------------------------------------------------------------------
+   4. TAVOLO DA GIOCO (BOARD PRINCIPALE)
+   ---------------------------------------------------------------------------- */
+.burraco-board-viewport {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--felt-radial);
+  box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  padding: clamp(6px, 1vh, 12px) clamp(8px, 1.2vw, 16px);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Barra superiore HUD */
+.board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: clamp(34px, 4.5vh, 46px);
+  padding: 0 clamp(8px, 1.2vw, 16px);
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  margin-bottom: clamp(6px, 0.8vh, 10px);
+  flex-shrink: 0;
+}
+
+.board-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.board-header-title-text {
+  font-weight: 700;
+  font-size: clamp(12px, 1.1vw, 15px);
+  color: var(--gold-primary);
+}
+
+.header-spacer {
+  width: 80px;
+}
+
+/* Turno Badge con animazione */
+.turn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  borderRadius: 20px;
+  font-size: clamp(11px, 0.9vw, 13px);
+  font-weight: 600;
+  border-radius: 20px;
+}
+
+.turn-badge-active-player {
+  background: rgba(242, 194, 48, 0.25);
+  border: 1px solid var(--gold-primary);
+}
+
+.turn-badge-other-player {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.turn-indicator-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.turn-dot-active {
+  background-color: #ffd54f;
+  box-shadow: 0 0 8px #ffd54f;
+}
+
+.turn-dot-other {
+  background-color: #4caf50;
+  box-shadow: 0 0 6px #4caf50;
+}
+
+@keyframes turnPulse {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.04); opacity: 0.9; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.turn-badge-pulsing {
+  animation: turnPulse 2s infinite ease-in-out;
+}
+
+/* Griglia Principale a Croce (Alto, Basso, Sinistra, Destra, Centro) */
+.board-main-grid {
+  display: grid;
+  grid-template-columns: minmax(calc(var(--card-h) + 24px), 18vw) 1fr minmax(calc(var(--card-h) + 24px), 18vw);
+  grid-template-rows: minmax(80px, auto) 1fr minmax(95px, auto);
+  grid-template-areas:
+    ".    alto    ."
+    "sx   centro  dx"
+    ".    basso   .";
+  gap: clamp(6px, 0.9vw, 12px);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* Posizioni nella griglia */
+.grid-pos-alto {
+  grid-area: alto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.grid-pos-sx {
+  grid-area: sx;
+  min-height: 0;
+  min-width: 0;
+}
+
+.grid-pos-dx {
+  grid-area: dx;
+  min-height: 0;
+  min-width: 0;
+}
+
+.grid-pos-basso {
+  grid-area: basso;
+  min-height: 0;
+  min-width: 0;
+}
+
+.grid-pos-centro {
+  grid-area: centro;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 0.8vh, 10px);
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+
+/* ----------------------------------------------------------------------------
+   5. COMPONENTE MANO GIOCATORE & PULSANTI DI ORDINAMENTO
+   ---------------------------------------------------------------------------- */
+.hand-box {
+  background: var(--bg-dark-panel);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  overflow: hidden;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: clamp(4px, 0.8vh, 8px);
+  gap: clamp(4px, 0.8vw, 8px);
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.hand-box-horizontal {
+  flex-direction: row;
+}
+
+.hand-box-vertical {
+  flex-direction: column;
+}
+
+.hand-box-active {
+  border-color: rgba(242, 194, 48, 0.7);
+  box-shadow: 0 0 14px rgba(242, 194, 48, 0.25), inset 0 0 10px rgba(242, 194, 48, 0.1);
+}
+
+/* Intestazione giocatore e badge */
+.player-badge-container {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.player-active-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--gold-primary);
+  box-shadow: 0 0 8px var(--gold-primary);
+  display: inline-block;
+}
+
+.player-label {
+  color: #f0e6cc;
+  font-size: clamp(11px, 0.9vw, 13px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.player-label-active {
+  color: var(--gold-primary);
+}
+
+.player-card-count {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Pulsanti Ordinamento (Valore / Seme) */
+.sort-buttons-row {
+  display: flex;
+  flex-direction: row;
+  gap: 3px;
+}
+
+.sort-btn {
+  font-size: clamp(10px, 0.8vw, 12px);
+  padding: 3px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.sort-btn-inactive {
+  background: rgba(255, 255, 255, 0.85);
+  color: #1a1a1a;
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.sort-btn-inactive:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.sort-btn-active {
+  background: var(--gold-primary);
+  color: #1a1a1a;
+  border-color: var(--gold-dark);
+  box-shadow: 0 0 8px rgba(242, 194, 48, 0.5);
+}
+
+/* Aree carte all'interno della mano */
+.hand-cards-horizontal {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 4px;
+}
+
+.hand-cards-vertical {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 6px 2px;
+}
+
+/* Pannelli laterali per posizionamento pulsanti */
+.hand-panel-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 2px 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.hand-panel-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.hand-panel-top {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.hand-panel-bottom {
+  display: flex;
+  justify-content: center;
+  padding: 4px 2px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* ----------------------------------------------------------------------------
+   6. AREA CENTRALE: LINEE COMBINAZIONI, MAZZO, SCARTI & POZZETTI
+   ---------------------------------------------------------------------------- */
+.center-melds-row {
+  display: flex;
+  gap: clamp(6px, 0.8vw, 10px);
+  flex: 1;
+  min-height: 0;
+}
+
+.meld-line-card {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  padding: clamp(6px, 1vh, 10px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.meld-line-header {
+  font-size: clamp(10px, 0.75vw, 12px);
+  color: var(--text-gold);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin: 0 0 6px 0;
+}
+
+.meld-line-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.3;
+  font-size: 11px;
+}
+
+/* Fascia inferiore centrale */
+.center-bottom-bar {
+  display: flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  padding: clamp(4px, 0.8vh, 8px) clamp(8px, 1.2vw, 16px);
+  gap: clamp(10px, 1.5vw, 20px);
+  min-height: clamp(85px, 14vh, 115px);
+  flex-shrink: 0;
+}
+
+/* Sezione Mazzo con contatore */
+.deck-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.deck-section-interactive {
+  cursor: pointer;
+}
+
+.deck-card-wrapper {
+  position: relative;
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.deck-card-wrapper-hoverable:hover {
+  transform: translateY(-4px);
+}
+
+.deck-counter-corner {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid var(--gold-primary);
+  border-radius: 6px;
+  padding: 1px 5px;
+  font-size: clamp(10px, 0.8vw, 12px);
+  font-weight: 800;
+  color: var(--gold-primary);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.6);
+  z-index: 10;
+  pointer-events: none;
+  line-height: 1.2;
+}
+
+.deck-pesca-pill {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: var(--gold-primary);
+  color: #000;
+  font-size: 9px;
+  fontWeight: 800;
+  padding: 1px 5px;
+  border-radius: 6px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  z-index: 11;
+  font-weight: 800;
+}
+
+/* Sezione Monte Scarti */
+.discard-section {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 6px;
+  min-height: 72px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.15);
+  min-width: 0;
+  height: 100%;
+}
+
+.discard-section-interactive {
+  cursor: pointer;
+}
+
+.discard-empty-slot {
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: var(--card-radius);
+  border: 1.5px dashed var(--gold-border);
+  background: rgba(0, 0, 0, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
+}
+
+/* Sezione Pozzetti sovrapposti con ombreggiatura */
+.pozzetti-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--card-h) + 12px);
+  height: calc(var(--card-h) + 12px);
+  flex-shrink: 0;
+}
+
+.pozzetto-p1-layer {
+  position: absolute;
+  bottom: 4px;
+  left: 12px;
+  z-index: 1;
+}
+
+.pozzetto-p2-layer {
+  position: absolute;
+  top: 4px;
+  left: 0px;
+  z-index: 3;
+}
+
+.pozzetto-card-shadow {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.pozzetto-pickup-badge {
+  font-size: clamp(9px, 0.75vw, 11px);
+  color: var(--gold-primary);
+  font-weight: 700;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--gold-border);
+}
+
+.pozzetto-empty-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: calc(var(--card-h) + 4px);
+  height: var(--card-w);
+  background: rgba(0, 0, 0, 0.45);
+  border: 1.5px dashed var(--gold-border);
+  border-radius: 8px;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.7);
+  padding: 4px 6px;
+  box-sizing: border-box;
+}
+
+/* ----------------------------------------------------------------------------
+   7. VISTA DELLA FASE SORTEGGIO
+   ---------------------------------------------------------------------------- */
+.sorteggio-viewport {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.sorteggio-modal-card {
+  background: var(--bg-dark-glass);
+  padding: clamp(14px, 2.5vh, 28px) clamp(16px, 3vw, 40px);
+  border-radius: 16px;
+  border: 1px solid var(--gold-border);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  max-width: 92vw;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.5vh, 16px);
+  overflow-y: auto;
+}
+
+.sorteggio-title {
+  color: var(--gold-primary);
+  font-size: clamp(18px, 2vw, 26px);
+  margin: 0;
+}
+
+.sorteggio-subtitle {
+  color: var(--text-muted);
+  font-size: clamp(11px, 1vw, 14px);
+  max-width: 500px;
+  line-height: 1.35;
+}
+
+.sorteggio-deck-badge {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-gold-primary {
+  padding: 10px 28px;
+  font-size: clamp(13px, 1.1vw, 16px);
+  border-radius: 8px;
+  border: 1px solid var(--gold-dark);
+  background: linear-gradient(180deg, var(--gold-hover) 0%, var(--gold-primary) 100%);
+  color: #1a1a1a;
+  cursor: pointer;
+  font-weight: 700;
+  box-shadow: 0 4px 16px rgba(242, 194, 48, 0.4);
+  transition: transform 0.15s ease;
+}
+
+.btn-gold-primary:hover {
+  transform: scale(1.04);
+}
+
+.sorteggio-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(8px, 1.5vw, 18px);
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--glass-border);
+}
+
+.sorteggio-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.sorteggio-slot-winner {
+  background: rgba(242, 194, 48, 0.22);
+  border: 1.5px solid var(--gold-primary);
+  box-shadow: 0 0 14px rgba(242, 194, 48, 0.4);
+}
+
+.sorteggio-player-label {
+  font-size: clamp(11px, 0.95vw, 13px);
+  margin: 0 0 5px 0;
+  font-weight: 500;
+  color: var(--text-light);
+}
+
+.sorteggio-player-label-winner {
+  font-weight: 700;
+  color: var(--gold-primary);
+}
+
+.sorteggio-parity-box {
+  background: rgba(255, 193, 7, 0.15);
+  border: 1px solid #ffc107;
+  padding: 10px 20px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.sorteggio-winner-banner {
+  background: linear-gradient(135deg, rgba(27, 56, 30, 0.95) 0%, rgba(13, 33, 16, 0.95) 100%);
+  border: 2px solid var(--gold-primary);
+  border-radius: 12px;
+  padding: clamp(10px, 1.8vh, 16px) clamp(16px, 2.5vw, 32px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px rgba(242, 194, 48, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  max-width: 520px;
+  width: 100%;
+}

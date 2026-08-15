@@ -2,6 +2,8 @@ import type { Game } from 'boardgame.io';
 import { costruisciMazzoOrdinato, shuffleEmpirico, tagliaSemplice } from './shuffle';
 import type { Carta } from './shuffle';
 import { determinaVincitoreSorteggio } from './sorteggio';
+import { REGOLE_BURRACO_ITALIANO } from './regole-varianti';
+import type { RegoleVariante } from './regole-varianti';
 
 // Ri-esportiamo Carta così App.tsx continua a importarlo da qui
 // (import type { Carta } from './game'), come prima.
@@ -20,6 +22,14 @@ export interface G {
   pozzetto2: Carta[];
   giocatori: { [key: string]: PlayerState };
 
+  // --- Regole della variante attiva per questa partita ---
+  // IMPORTANTE: vive dentro G (non come config esterna) perché sia le moves
+  // che un futuro ai.enumerate(G, ctx) per il bot ricevono SOLO G e ctx —
+  // deve essere l'unica fonte di verità raggiungibile da entrambi. Solo
+  // dati puri (vedi regole-varianti.ts), niente funzioni, per restare
+  // serializzabile.
+  regoleVariante: RegoleVariante;
+
   // --- Stato della fase di sorteggio (vedi FLUSSO_GIOCO.md sezione 2.1) ---
   carteSorteggio: Record<string, Carta> | null; // 1 carta scoperta per giocatore, durante il sorteggio
   giocatoreDiManoId: string | null; // determinato a fine sorteggio
@@ -31,13 +41,19 @@ export interface G {
 // vera (mani + pozzetti + monte scarti) avviene a fine fase sorteggio,
 // dopo aver determinato il giocatore di mano — vedi eseguiSorteggio() e la
 // move confermaSorteggio().
+//
+// Variante attiva: Burraco Italiano, fissa per ora (prima versione
+// giocabile completa — vedi VARIANTI_DI_GIOCO.md). Quando ci sarà la
+// selezione variante in lobby, questo diventerà un parametro di setup.
 // ----------------------------------------------------------------------------
 const setup = (): G => {
+  const regoleVariante = REGOLE_BURRACO_ITALIANO;
+
   // Il mazzo parte ORDINATO ("nuovo incellofanato", vedi FLUSSO_GIOCO.md
   // sezione 2.1): il primo mescolamento avviene dentro eseguiCicloSorteggio,
   // non qui. Mescolare già in setup() significherebbe che il sorteggio non
   // partirebbe più dal vero mazzo ordinato.
-  const mazzoOrdinato = costruisciMazzoOrdinato(); // con jolly, variante standard
+  const mazzoOrdinato = costruisciMazzoOrdinato(regoleVariante.includiJolly);
 
   const giocatori: { [key: string]: PlayerState } = {};
   // Le mani verranno popolate a fine sorteggio — per ora vuote.
@@ -48,6 +64,7 @@ const setup = (): G => {
     pozzetto1: [],
     pozzetto2: [],
     giocatori,
+    regoleVariante,
     carteSorteggio: null,
     giocatoreDiManoId: null,
     sorteggioCompletato: false,
@@ -80,7 +97,15 @@ function eseguiCicloSorteggio(mazzo: Carta[], numPlayers: number): { mazzoRimane
 // logica "a partire dal giocatore di mano" (FLUSSO_GIOCO.md sezione 2.6)
 // verrà integrata quando affronteremo dealer/taglio in un passo successivo.
 // ----------------------------------------------------------------------------
-function distribuisci(mazzoMescolato: Carta[], numPlayers: number): Omit<G, 'carteSorteggio' | 'giocatoreDiManoId' | 'sorteggioCompletato'> {
+interface StatoDistribuito {
+  mazzo: Carta[];
+  monteScarti: Carta[];
+  pozzetto1: Carta[];
+  pozzetto2: Carta[];
+  giocatori: { [key: string]: PlayerState };
+}
+
+function distribuisci(mazzoMescolato: Carta[], numPlayers: number): StatoDistribuito {
   const carteDaDistribuire = [...mazzoMescolato];
 
   const giocatori: { [key: string]: PlayerState } = {};

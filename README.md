@@ -1,32 +1,71 @@
-# React + TypeScript + Vite
+# Burraco Online — Web App (React + TypeScript + boardgame.io)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Applicazione web moderna per il gioco del **Burraco**, costruita con **React 19**, **Vite**, **TypeScript** e il motore di gioco **boardgame.io**.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 🃏 Caratteristiche Principali
 
-## React Compiler
+- **Piano di gioco fluido & 100% Responsive**:
+  - Si adatta a qualsiasi risoluzione dello schermo (`100dvh` / `100vw`) senza barre di scorrimento della finestra.
+  - Layout a croce per 4 giocatori (Alto, Basso, Sinistra, Destra) con visuale centrata sul client.
+  - Carte dei giocatori Est ed Ovest visualizzate ruotate di 90° con dimensioni identiche e sovrapposizione dinamica (fanning).
+  - Pozzetti sovrapposti con ombreggiatura realistica e tracciamento della raccolta.
+  - Contatore numerico delle carte del mazzo sovrapposto nell'angolo in basso a destra della carta coperta.
+- **Fase di Sorteggio Iniziale**:
+  - Determinazione del giocatore di mano con mazzo mescolato (`shuffleEmpirico`) e taglio semplice.
+  - Specchietto a 4 carte sempre visibile e mai coperto da popup bloccanti.
+  - Reinserimento casuale delle carte del sorteggio e distribuzione automatica.
+- **Set Grafico Vettoriale**:
+  - Illustrazioni SVG complete in `public/cards/` con convenzione standard poker (2-9, TD, A, J, Q, K, Jolly, dorsi).
+- **Architettura Stili Unificata**:
+  - Unico file CSS modulare in [`src/burraco.css`](file:///Users/giacomorustioni/burraco-agent/burraco-game/src/burraco.css) con token fluidi e classi semantiche.
+- **Regole & Calcolo Punteggi**:
+  - Moduli certificati per il calcolo dei punteggi di mano, burrachi puliti/sporchi, penalità e Victory Points federali (`punteggi.ts`, `giocatore.ts`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the Oxlint configuration
+## 🚀 Avvio del Progetto
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+Il progetto utilizza **pnpm** come package manager predefinito.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+# Installazione dipendenze
+pnpm install
+
+# Avvio del server di sviluppo locale
+pnpm run dev
+
+# Build di produzione e verifica tipi TypeScript
+pnpm run build
+
+# Linting del codice
+pnpm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+---
+
+## 📁 Struttura del Progetto
+
+```
+burraco-game/
+├── public/cards/         # Asset SVG vettoriali delle carte e dei dorsi
+├── src/
+│   ├── App.tsx           # Componenti React del tavolo di gioco e del sorteggio
+│   ├── burraco.css       # Foglio di stile unico del gioco (layout, feltro, carte)
+│   ├── game.ts           # Game state, fasi (sorteggio, gioco) e mosse boardgame.io
+│   ├── carte-svg.ts      # Mapping logico tra Carta e nome file SVG
+│   ├── shuffle.ts        # Algoritmo di mescolamento empirico (riffle pesati)
+│   ├── sorteggio.ts      # Logica di comparazione per determinazione giocatore di mano
+│   ├── punteggi.ts       # Calcolo punteggi combinazioni, burraco e smazzata
+│   ├── giocatore.ts      # Modello giocatore, statistiche e scambio Victory Points
+│   ├── ordinamento.ts    # Algoritmi di ordinamento mano (per valore / seme)
+│   ├── varianti.ts       # Registro varianti di gioco (Burraco Italiano, Tecla, ecc.)
+│   ├── bot.ts            # Euristica e intelligenza artificiale per bot
+│   └── main.tsx          # Entry point React
+├── FLUSSO_GIOCO.md       # Specifiche complete sul ciclo di vita della partita
+├── UI.md                 # Specifiche di interfaccia grafica e interazioni
+├── STATO_PROGETTO.md     # Stato di avanzamento e roadmap delle funzionalità
+├── SHUFFLE.md            # Dettagli matematici e pesi dello shuffle empirico
+└── VARIANTI_DI_GIOCO.md  # Specifiche delle varianti supportate
+```
