@@ -197,7 +197,7 @@ export function riconosciCombinazione(carte: Carta[]): RisultatoRiconoscimentoCo
 //
 // Usa RegoleVariante (regole-varianti.ts) — dati puri, la stessa struttura
 // che vive dentro G e che userà anche il bot (ai.enumerate).
-import type { RegoleVariante } from './regole-varianti';
+import type { RegoleVariante } from './varianti';
 
 export interface RisultatoRiconoscimentoCombinazionePerVariante extends RisultatoRiconoscimentoCombinazione {
   bonusSoglia: number; // bonus extra a soglie di quantità (es. Classico/Assi), 0 se non applicabile

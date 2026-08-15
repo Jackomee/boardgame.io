@@ -2,9 +2,9 @@ import type { Game } from 'boardgame.io';
 import { costruisciMazzoOrdinato, shuffleEmpirico, tagliaSemplice } from './shuffle';
 import type { Carta, Rng } from './shuffle';
 import { determinaVincitoreSorteggio } from './sorteggio';
-import { REGOLE_BURRACO_ITALIANO } from './regole-varianti';
-import type { RegoleVariante } from './regole-varianti';
-import type { Combinazione } from './combinazioni';
+import { REGOLE_BURRACO_ITALIANO } from './varianti';
+import type { RegoleVariante } from './varianti';
+import type { Combinazione } from './punteggi';
 
 // Ri-esportiamo Carta così App.tsx continua a importarlo da qui
 // (import type { Carta } from './game'), come prima.
@@ -249,7 +249,7 @@ function reinserisciCarteSorteggio(mazzo: Carta[], carteSorteggio: Record<string
 // ----------------------------------------------------------------------------
 // Helper: linea di un giocatore + requisiti di chiusura + matte
 // ----------------------------------------------------------------------------
-import { creaCombinazione, puoAttaccareCarte, isJolly, isPinella } from './combinazioni';
+import { creaCombinazione, puoAttaccareCarte, isJolly, isPinella } from './punteggi';
 import { calcolaRisultatoMano } from './punteggi';
 
 function lineaDi(G: G, playerId: string): LineaState | undefined {
@@ -572,14 +572,14 @@ export const BurracoGame: Game<G> = {
           if (carteSelezionate.length < 3) return; // min 3 carte
 
           const idCombinazione = `combo-${ctx.turn}-${linea.combinazioni.length}`;
-          const combinazione = creaCombinazione(idCombinazione, carteSelezionate);
+          const combinazione = creaCombinazione(idCombinazione, carteSelezionate, G.regoleVariante);
           if (!combinazione) return; // non valida -> nessuna modifica
 
           // Rimuovi le carte dalla mano e registra la combinazione sulla linea.
           const idsSet = new Set(carteIds);
           player.mano = player.mano.filter(c => !idsSet.has(c.id));
           linea.combinazioni.push(combinazione);
-          if (combinazione.eBurraco) linea.haFattoBurraco = true;
+          if (combinazione.carte.length >= 7) linea.haFattoBurraco = true;
           player.haCalatoQuestoTurno = true;
 
           // Chiusura al volo: se la mano e vuota e la linea ha i requisiti,
@@ -622,7 +622,7 @@ export const BurracoGame: Game<G> = {
             .filter((c): c is Carta => c !== undefined);
           if (carteSelezionate.length === 0) return;
 
-          const esito = puoAttaccareCarte(target, carteSelezionate);
+          const esito = puoAttaccareCarte(target, carteSelezionate, G.regoleVariante);
           if (!esito.possibile || !esito.combinazioneAggiornata) return; // non valida
 
           // Rimuovi le carte dalla mano e sostituisci la combinazione.
@@ -631,7 +631,7 @@ export const BurracoGame: Game<G> = {
           const idx = linea.combinazioni.findIndex(c => c.id === combinazioneId);
           linea.combinazioni[idx] = esito.combinazioneAggiornata;
           // Aggiorna il flag burraco se e diventato tale.
-          if (esito.combinazioneAggiornata.eBurraco) linea.haFattoBurraco = true;
+          if (esito.combinazioneAggiornata.carte.length >= 7) linea.haFattoBurraco = true;
           player.haCalatoQuestoTurno = true;
         },
 
