@@ -133,6 +133,11 @@ html, body {
   z-index: 40 !important;
 }
 
+/* Carte appena pescate/raccolte questo turno: evidenziate 15% piu scure */
+.burraco-card-just-drawn {
+  filter: brightness(0.85) contrast(1.05);
+}
+
 /* Wrapper con bounding box esatto per carte ruotate 90° (Est / Ovest) */
 .burraco-card-rotated-wrapper {
   width: var(--card-h);
@@ -816,4 +821,44 @@ html, body {
   margin-top: 4px;
   max-width: 520px;
   width: 100%;
+}
+
+/* Zone interattive per calata/lega/pozzetto */
+.meld-line-card-interactive {
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--gold-primary), 0 0 12px var(--gold-glow) !important;
+}
+.meld-line-card-interactive:hover {
+  background: rgba(255, 215, 0, 0.08);
+}
+.meld-line-content {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px;
+  min-height: 28px;
+  align-items: center;
+  overflow-y: auto;
+  max-height: 100%;
+}
+.meld-combo {
+  display: flex;
+  align-items: center;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.meld-combo-interactive {
+  cursor: pointer;
+  box-shadow: 0 0 0 1.5px var(--gold-primary);
+}
+.meld-combo-interactive:hover {
+  background: rgba(255, 215, 0, 0.12);
+}
+.pozzetto-interactive {
+  cursor: pointer;
+  filter: drop-shadow(0 0 6px var(--gold-glow));
+}
+.pozzetto-interactive:hover {
+  transform: scale(1.05);
 }

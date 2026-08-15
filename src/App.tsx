@@ -14,12 +14,14 @@ const ComponenteCarta = ({
   alClic,
   selezionata,
   ruotata90 = false,
+  appenaArrivata = false,
   customStyle,
 }: {
   carta: Carta;
   alClic?: () => void;
   selezionata?: boolean;
   ruotata90?: boolean;
+  appenaArrivata?: boolean;
   customStyle?: React.CSSProperties;
 }) => {
   if (ruotata90) {
@@ -34,7 +36,7 @@ const ComponenteCarta = ({
           alt={`${carta.tipo === 'Jolly' ? 'Jolly' : `${carta.valore} di ${carta.seme}`}`}
           className={`burraco-card burraco-card-rotated-img ${
             selezionata ? 'burraco-card-selected' : ''
-          }`}
+          } ${appenaArrivata ? 'burraco-card-just-drawn' : ''}`}
         />
       </div>
     );
@@ -47,7 +49,7 @@ const ComponenteCarta = ({
       onClick={alClic}
       className={`burraco-card ${alClic ? 'burraco-card-interactive' : ''} ${
         selezionata ? 'burraco-card-selected' : ''
-      }`}
+      } ${appenaArrivata ? 'burraco-card-just-drawn' : ''}`}
       style={customStyle}
     />
   );
@@ -111,6 +113,9 @@ const ManoGiocatore = ({
   haPescato,
   isTurnoAttivo,
   onScarta,
+  onSelezioneMultipla,
+  carteSelezionate = [],
+  carteAppenaArrivate = [],
   orientamento = 'orizzontale',
   posPulsantiOrdinamento = 'destra',
 }: {
@@ -120,11 +125,15 @@ const ManoGiocatore = ({
   haPescato?: boolean;
   isTurnoAttivo?: boolean;
   onScarta?: (cardId: string) => void;
+  // Se passato, le carte cliccate vengono aggiunte/rimosse dalla selezione multipla
+  // (modalita calata/lega) invece di innescare subito lo scarto.
+  onSelezioneMultipla?: (cardId: string) => void;
+  carteSelezionate?: string[]; // id delle carte selezionate (per highlight alzata)
+  carteAppenaArrivate?: string[]; // id delle carte appena pescate/raccolte (highlight 15% scure)
   orientamento?: 'orizzontale' | 'verticale';
   posPulsantiOrdinamento?: 'destra' | 'sinistra' | 'sopra' | 'sotto';
 }) => {
   const [stato, setStato] = useState<StatoOrdinamento>({ criterio: null, direzione: 'discendente' });
-  const [cartaSelezionataId, setCartaSelezionataId] = useState<string | null>(null);
 
   const manoVisualizzata = stato.criterio ? ordinaMano(mano, stato.criterio, stato.direzione) : mano;
   const verticale = orientamento === 'verticale';
@@ -149,18 +158,22 @@ const ManoGiocatore = ({
       : 3;
 
   const handleCardClick = (cartaId: string) => {
-    if (!interattiva || !onScarta) return;
-
+    if (!interattiva) return;
     if (!haPescato) {
       alert('Il giocatore attivo deve prima pescare o raccogliere gli scarti!');
       return;
     }
-
-    if (cartaSelezionataId === cartaId) {
-      onScarta(cartaId);
-      setCartaSelezionataId(null);
-    } else {
-      setCartaSelezionataId(cartaId);
+    // Se la selezione multipla e attiva (callback fornita), toggle della carta
+    // nella selezione: non scarta subito, resta alzata/illuminata.
+    if (onSelezioneMultipla) {
+      onSelezioneMultipla(cartaId);
+      return;
+    }
+    // Altrimenti modalita scarto classica (click singolo -> seleziona, secondo click -> scarta)
+    if (onScarta) {
+      if (carteSelezionate.length === 1 && carteSelezionate[0] === cartaId) {
+        onScarta(cartaId);
+      }
     }
   };
 
@@ -216,18 +229,20 @@ const ManoGiocatore = ({
           {/* Area Carte ruotate di 90° */}
           <div className="hand-cards-vertical">
             {manoVisualizzata.map((carta, index) => {
-              const isSelezionata = cartaSelezionataId === carta.id;
+              const isSelezionata = carteSelezionate.includes(carta.id);
+              const isAppenaArrivata = carteAppenaArrivate.includes(carta.id);
               return (
                 <ComponenteCarta
                   key={carta.id}
                   carta={carta}
                   ruotata90={true}
                   selezionata={isSelezionata}
+                  appenaArrivata={isAppenaArrivata}
                   customStyle={{
                     marginTop: index > 0 ? `${overlapV}px` : undefined,
                     zIndex: isSelezionata ? 50 : index + 1,
                   }}
-                  alClic={interattiva && onScarta ? () => handleCardClick(carta.id) : undefined}
+                  alClic={interattiva && (onScarta || onSelezioneMultipla) ? () => handleCardClick(carta.id) : undefined}
                 />
               );
             })}
@@ -252,17 +267,19 @@ const ManoGiocatore = ({
           {/* Area Carte affiancate al centro */}
           <div className="hand-cards-horizontal">
             {manoVisualizzata.map((carta, index) => {
-              const isSelezionata = cartaSelezionataId === carta.id;
+              const isSelezionata = carteSelezionate.includes(carta.id);
+              const isAppenaArrivata = carteAppenaArrivate.includes(carta.id);
               return (
                 <ComponenteCarta
                   key={carta.id}
                   carta={carta}
                   selezionata={isSelezionata}
+                  appenaArrivata={isAppenaArrivata}
                   customStyle={{
                     marginLeft: index > 0 ? `${overlapH}px` : undefined,
                     zIndex: isSelezionata ? 50 : index + 1,
                   }}
-                  alClic={interattiva && onScarta ? () => handleCardClick(carta.id) : undefined}
+                  alClic={interattiva && (onScarta || onSelezioneMultipla) ? () => handleCardClick(carta.id) : undefined}
                 />
               );
             })}
@@ -388,6 +405,8 @@ const VistaSorteggio = ({ G, moves }: any) => {
 // 🖥️ Board di gioco principale (fase "gioco")
 // ============================================================================
 const TavoloBurraco = ({ G, ctx, moves, playerID }: any) => {
+  // Carte selezionate (modalita calata/lega): id delle carte alzate/illuminate.
+  const [carteSelezionate, setCarteSelezionate] = useState<string[]>([]);
   const idAttivo = ctx.currentPlayer;
   const haPescatoAttivo = G.giocatori[idAttivo]?.haPescato;
   const cartaCoperta = G.mazzo[0];
@@ -501,7 +520,15 @@ const TavoloBurraco = ({ G, ctx, moves, playerID }: any) => {
             interattiva={giocatoreBasso === idAttivo}
             haPescato={haPescatoAttivo}
             isTurnoAttivo={giocatoreBasso === idAttivo}
-            onScarta={giocatoreBasso === idAttivo ? (cardId: string) => moves.scartaCarta(cardId) : undefined}
+            onScarta={giocatoreBasso === idAttivo ? (cardId: string) => {
+              setCarteSelezionate([]);
+              moves.scartaCarta(cardId);
+            } : undefined}
+            onSelezioneMultipla={giocatoreBasso === idAttivo && haPescatoAttivo ? (cardId: string) => {
+              setCarteSelezionate(prev => prev.includes(cardId) ? prev.filter(id => id !== cardId) : [...prev, cardId]);
+            } : undefined}
+            carteSelezionate={carteSelezionate}
+            carteAppenaArrivate={(G.giocatori[giocatoreBasso]?.carteAppenaArrivate || []).map((c: Carta) => c.id)}
             orientamento="orizzontale"
             posPulsantiOrdinamento="destra"
           />
@@ -511,25 +538,86 @@ const TavoloBurraco = ({ G, ctx, moves, playerID }: any) => {
         <div className="grid-pos-centro">
           {/* Zona Superiore Centro: Due riquadri per le combinazioni calate */}
           <div className="center-melds-row">
-            {/* Tua Linea */}
-            <div className="meld-line-card">
-              <p className="meld-line-header">
-                🛡️ La tua linea (Basso + Alto)
-              </p>
-              <div className="meld-line-empty">
-                —
-              </div>
-            </div>
+            {/* Tua Linea - cliccabile per CALARE combinazioni (se hai carte selezionate) */}
+            {(() => {
+              const lineaClient = G.mappaGiocatoreLinea?.[giocatoreBasso] ?? null;
+              const lineaAvversaria = Object.keys(G.linee || {}).find(lid => lid !== lineaClient) ?? null;
+              const combinazioniTua = (lineaClient && G.linee?.[lineaClient]?.combinazioni) || [];
+              const combinazioniAvv = (lineaAvversaria && G.linee?.[lineaAvversaria]?.combinazioni) || [];
+              const puoCalare = giocatoreBasso === idAttivo && haPescatoAttivo && carteSelezionate.length >= 3;
+              return (
+                <>
+                  <div
+                    className={`meld-line-card ${puoCalare ? 'meld-line-card-interactive' : ''}`}
+                    onClick={() => {
+                      if (puoCalare) {
+                        moves.calaCombinazione(carteSelezionate);
+                        setCarteSelezionate([]);
+                      }
+                    }}
+                    title={puoCalare ? 'Clicca per calare le carte selezionate' : undefined}
+                  >
+                    <p className="meld-line-header">
+                      🛡️ La tua linea (Basso + Alto)
+                    </p>
+                    <div className="meld-line-content">
+                      {combinazioniTua.length === 0 ? (
+                        <span className="meld-line-empty">— {carteSelezionate.length > 0 ? `${carteSelezionate.length} carte selezionate` : ''}</span>
+                      ) : (
+                        combinazioniTua.map((combo: any) => (
+                          <div
+                            key={combo.id}
+                            className={`meld-combo ${
+                              giocatoreBasso === idAttivo && haPescatoAttivo && carteSelezionate.length > 0 ? 'meld-combo-interactive' : ''
+                            }`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (giocatoreBasso === idAttivo && haPescatoAttivo && carteSelezionate.length > 0) {
+                                moves.legaCarta(combo.id, carteSelezionate);
+                                setCarteSelezionate([]);
+                              }
+                            }}
+                            title={combo.eBurraco ? `${combo.tipo} BURRACO (${combo.carte.length} carte)` : `${combo.tipo} (${combo.carte.length} carte)`}
+                          >
+                            {combo.carte.map((c: Carta, i: number) => (
+                              <ComponenteCarta
+                                key={c.id}
+                                carta={c}
+                                customStyle={{ marginLeft: i > 0 ? '-22px' : undefined, zIndex: i + 1 }}
+                              />
+                            ))}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
 
-            {/* Linea Avversaria */}
-            <div className="meld-line-card">
-              <p className="meld-line-header">
-                ⚔️ Linea avversaria (Sinistra + Destra)
-              </p>
-              <div className="meld-line-empty">
-                —
-              </div>
-            </div>
+                  {/* Linea Avversaria (solo visualizzazione) */}
+                  <div className="meld-line-card">
+                    <p className="meld-line-header">
+                      ⚔️ Linea avversaria (Sinistra + Destra)
+                    </p>
+                    <div className="meld-line-content">
+                      {combinazioniAvv.length === 0 ? (
+                        <span className="meld-line-empty">—</span>
+                      ) : (
+                        combinazioniAvv.map((combo: any) => (
+                          <div key={combo.id} className="meld-combo">
+                            {combo.carte.map((c: Carta, i: number) => (
+                              <ComponenteCarta
+                                key={c.id}
+                                carta={c}
+                                customStyle={{ marginLeft: i > 0 ? '-22px' : undefined, zIndex: i + 1 }}
+                              />
+                            ))}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* Fascia Inferiore Centro: Mazzo, Monte Scarti, Pozzetti */}
@@ -569,10 +657,26 @@ const TavoloBurraco = ({ G, ctx, moves, playerID }: any) => {
             {/* MONTE SCARTI */}
             <div
               className={`discard-section ${
-                !haPescatoAttivo && G.monteScarti.length > 0 && idAttivo === idClient ? 'discard-section-interactive' : ''
+                idAttivo === idClient ? 'discard-section-interactive' : ''
               }`}
-              onClick={() => !haPescatoAttivo && G.monteScarti.length > 0 && moves.raccogliScarti()}
-              title={!haPescatoAttivo && G.monteScarti.length > 0 && idAttivo === idClient ? 'Clicca per raccogliere' : undefined}
+              onClick={() => {
+                if (idAttivo !== idClient) return;
+                if (!haPescatoAttivo && G.monteScarti.length > 0) {
+                  moves.raccogliScarti();
+                } else if (haPescatoAttivo && carteSelezionate.length === 1) {
+                  moves.scartaCarta(carteSelezionate[0]);
+                  setCarteSelezionate([]);
+                }
+              }}
+              title={
+                idAttivo === idClient
+                  ? !haPescatoAttivo && G.monteScarti.length > 0
+                    ? 'Clicca per raccogliere gli scarti'
+                    : haPescatoAttivo && carteSelezionate.length === 1
+                      ? 'Clicca per scartare la carta selezionata'
+                      : undefined
+                  : undefined
+              }
             >
               {G.monteScarti.length === 0 ? (
                 <div className="discard-empty-slot" />
@@ -598,17 +702,31 @@ const TavoloBurraco = ({ G, ctx, moves, playerID }: any) => {
 
             {/* POZZETTI */}
             <div className="pozzetti-area">
-              {/* Stato 1: Entrambi i pozzetti sono presenti */}
-              {G.pozzetto1.length > 0 && G.pozzetto2.length > 0 && (
-                <>
-                  <div className="pozzetto-p1-layer">
-                    <ComponenteDorso carta={G.pozzetto1[0]} conOmbra={true} />
-                  </div>
-                  <div className="pozzetto-p2-layer">
-                    <ComponenteDorso carta={G.pozzetto2[0]} ruotata90={true} conOmbra={true} />
-                  </div>
-                </>
-              )}
+              {/* Stato 1: Entrambi i pozzetti presenti. Cliccabile quello di competenza. */}
+              {G.pozzetto1.length > 0 && G.pozzetto2.length > 0 && (() => {
+                const lineaClient = G.mappaGiocatoreLinea?.[giocatoreBasso];
+                const p1Competenza = G.pozzettoLinea?.pozzetto1 === lineaClient;
+                const p2Competenza = G.pozzettoLinea?.pozzetto2 === lineaClient;
+                const puoPrendere = giocatoreBasso === idAttivo;
+                return (
+                  <>
+                    <div
+                      className={`pozzetto-p1-layer ${p1Competenza && puoPrendere ? 'pozzetto-interactive' : ''}`}
+                      onClick={() => p1Competenza && puoPrendere && moves.prendePozzetto()}
+                      title={p1Competenza && puoPrendere ? 'Clicca per prendere il pozzetto' : undefined}
+                    >
+                      <ComponenteDorso carta={G.pozzetto1[0]} conOmbra={true} />
+                    </div>
+                    <div
+                      className={`pozzetto-p2-layer ${p2Competenza && puoPrendere ? 'pozzetto-interactive' : ''}`}
+                      onClick={() => p2Competenza && puoPrendere && moves.prendePozzetto()}
+                      title={p2Competenza && puoPrendere ? 'Clicca per prendere il pozzetto' : undefined}
+                    >
+                      <ComponenteDorso carta={G.pozzetto2[0]} ruotata90={true} conOmbra={true} />
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* Stato 2: Un solo pozzetto rimasto (P2 raccolto, P1 presente) */}
               {G.pozzetto1.length > 0 && G.pozzetto2.length === 0 && (
