@@ -1,120 +1,178 @@
 // ============================================================================
-// VARIANTI DI GIOCO - Burraco
+// VARIANTI DI GIOCO — dati puri, serializzabili, per il motore di gioco
 // ============================================================================
-// Una "variante" raggruppa tutte le regole che cambiano da un tipo di
-// burraco all'altro (Burraco Italiano, Tecla, ecc.): composizione del mazzo,
-// bonus di punteggio, e quali combinazioni/mosse sono permesse.
+// IMPORTANTE: questo oggetto deve vivere dentro G (il game state di
+// boardgame.io), perché sia le moves che ai.enumerate(G, ctx) ricevono SOLO
+// G e ctx come parametri — non c'è altro modo di far arrivare la
+// configurazione di variante al bot. Per questo la struttura contiene SOLO
+// dati puri (stringhe, numeri, booleani, array) — MAI funzioni — così resta
+// serializzabile per la sincronizzazione multiplayer di boardgame.io.
 //
-// Oggi implementiamo solo lo SCHELETRO: la struttura dati e i punti di
-// estensione. Le regole specifiche di ciascuna variante (oltre allo
-// standard) verranno riempite quando saranno definite in dettaglio.
+// Le funzioni del motore di riconoscimento (altrove) sono pure: ricevono le
+// carte + questo oggetto RegoleVariante come parametro, e restituiscono un
+// risultato — non vivono dentro G, solo i DATI di configurazione ci vivono.
+//
+// Vedi VARIANTI_DI_GIOCO.md per la tabella ufficiale completa da cui questi
+// dati sono derivati.
 // ============================================================================
 
-import type { RegoleVariante } from './punteggi';
-import { REGOLE_STANDARD } from './punteggi';
-import type { Combinazione, TipoCombinazione } from './punteggi';
+export type LivelloAmmesso = 'sporco' | 'semipulito' | 'pulito' | 'super' | 'reale';
 
-// ----------------------------------------------------------------------------
-// 🃏 Configurazione del mazzo per variante
-// ----------------------------------------------------------------------------
-export interface ConfigMazzoVariante {
-  includiJolly: boolean; // false per varianti che giocano senza jolly (mazzo da 104)
+export interface SogliaBonus {
+  soglia: number; // numero minimo di carte per attivare il bonus
+  bonus: number;  // punti bonus (cumulativo con soglie precedenti già raggiunte)
+}
+
+export interface RegolaTreRosso {
+  attiva: boolean;
+  bonusPerBurraco: number;  // punti per ciascun 3 rosso, se la linea ha completato un burraco (Tranca: 100)
+  pescataExtra: boolean;    // se true, calare un 3 rosso fa pescare subito una carta extra
+}
+
+export interface RegolaTreNero {
+  attiva: boolean;
+  bloccaRaccoltaProssimoGiocatore: boolean; // se true, scartare un 3 nero obbliga il prossimo a pescare dal mazzo
+}
+
+export interface RegoleVariante {
+  id: string;   // 'burraco-italiano' | 'classico' | 'reale' | 'stbl' | 'bloccato' | 'tranca'
+  nome: string; // per la UI (lobby, badge tavolo, ecc.)
+
+  // --- Mazzo ---
+  includiJolly: boolean;
+
+  // --- Combinazioni pari-valore ("Tris/Combinazioni" nella tabella ufficiale) ---
+  combinazioniAmmesse: boolean;
+  // Valori SEMPRE o SEMPRE-PIÙ-VARIANTE esclusi dalle combinazioni pari-valore.
+  // 0 = Jolly, 2 = pinella: esclusi in OGNI variante. Il Tranca aggiunge 3.
+  combinazioniValoriEsclusi: number[];
+  // Se non-null, restringe le combinazioni SOLO a questi valori (Classico: [1], solo Assi).
+  // Se null, tutti i valori sono ammessi tranne quelli in combinazioniValoriEsclusi.
+  combinazioniValoriRistretti: number[] | null;
+  // Bonus a soglie di quantità, specifico del Classico (Assi): array di
+  // {soglia, bonus} — i bonus raggiunti si sommano cumulativamente.
+  combinazioniBonusSoglie: SogliaBonus[];
+
+  // --- Scale: quali livelli sono ammessi in questa variante ---
+  livelliAmmessi: LivelloAmmesso[];
+
+  // --- Chiusura mano ---
+  chiusuraRichiedePulitoOSuperiore: boolean; // se false, basta un burraco qualsiasi (anche sporco)
+
+  // --- Raccolta scarti ---
+  scartiBloccati: boolean;
+
+  // --- Carte speciali (oggi solo Tranca, struttura generica per il futuro) ---
+  regolaTreRosso: RegolaTreRosso;
+  regolaTreNero: RegolaTreNero;
 }
 
 // ----------------------------------------------------------------------------
-// ✅ Regole di validazione mosse per variante
+// 📋 Le 6 varianti reali (tabella ufficiale, VARIANTI_DI_GIOCO.md)
 // ----------------------------------------------------------------------------
-// Punto di estensione centrale: ogni variante decide quali tipi di
-// combinazione sono ammessi, se esistono combinazioni "speciali" (es. solo
-// assi), e se la raccolta degli scarti è sempre permessa o soggetta a
-// blocchi specifici della variante.
-export interface RegoleValidazioneVariante {
-  // Tipi di combinazione ammessi in questa variante (es. Tecla potrebbe
-  // escludere 'tris' e ammettere solo 'scala' + un tipo speciale per gli assi)
-  tipiCombinazioneAmmessi: TipoCombinazione[];
 
-  // true se la raccolta del monte scarti è sempre permessa secondo le
-  // regole standard (vedi FLUSSO_GIOCO.md sezione 4); false se questa
-  // variante applica blocchi aggiuntivi specifici
-  raccoltaScartiSempreLibera: boolean;
-
-  // Hook di validazione aggiuntiva, specifico della variante. Restituisce
-  // `true` se la combinazione è valida per questa variante, `false` altrimenti.
-  // Le regole GENERALI (sequenza valida, minimo 3 carte, ecc.) restano nel
-  // validatore comune (da implementare separatamente) — questo hook serve
-  // SOLO per le eccezioni/regole aggiuntive specifiche della variante.
-  validazioneAggiuntiva?: (combinazione: Combinazione) => boolean;
-
-  // Hook di validazione per la raccolta scarti, se raccoltaScartiSempreLibera
-  // è false. Restituisce `true` se in questo momento la raccolta è permessa.
-  // Il tipo di contesto (stato di gioco, mano, ecc.) andrà definito quando
-  // implementeremo il validatore vero e proprio.
-  validazioneRaccoltaScarti?: (contesto: unknown) => boolean;
-}
-
-// ----------------------------------------------------------------------------
-// 🎯 Variante completa — unifica mazzo, punteggi, validazione
-// ----------------------------------------------------------------------------
-export interface VarianteGioco {
-  id: string;   // identificatore stabile, es. "burraco-italiano", "tecla"
-  nome: string; // nome mostrato in lobby, es. "Burraco Italiano", "Tecla"
-  descrizione?: string;
-
-  configMazzo: ConfigMazzoVariante;
-  regolePunteggio: RegoleVariante;
-  regoleValidazione: RegoleValidazioneVariante;
-}
-
-// ----------------------------------------------------------------------------
-// 📋 Registro delle varianti disponibili
-// ----------------------------------------------------------------------------
-// Oggi solo lo standard è completamente definito. Le altre varianti sono
-// segnaposto: struttura pronta, regole da riempire quando saranno chiare.
-
-export const VARIANTE_BURRACO_ITALIANO: VarianteGioco = {
+export const REGOLE_BURRACO_ITALIANO: RegoleVariante = {
   id: 'burraco-italiano',
-  nome: 'Burraco Italiano',
-  descrizione: 'La variante standard, con jolly e bonus burraco sporco/pulito.',
-  configMazzo: {
-    includiJolly: true,
-  },
-  regolePunteggio: REGOLE_STANDARD,
-  regoleValidazione: {
-    tipiCombinazioneAmmessi: ['scala', 'tris', 'altro'],
-    raccoltaScartiSempreLibera: true,
-  },
+  nome: 'Burraco Italiano (FIBUR)',
+  includiJolly: true,
+  combinazioniAmmesse: true,
+  combinazioniValoriEsclusi: [0, 2],
+  combinazioniValoriRistretti: null,
+  combinazioniBonusSoglie: [],
+  livelliAmmessi: ['sporco', 'semipulito', 'pulito', 'super', 'reale'],
+  chiusuraRichiedePulitoOSuperiore: false,
+  scartiBloccati: false,
+  regolaTreRosso: { attiva: false, bonusPerBurraco: 0, pescataExtra: false },
+  regolaTreNero: { attiva: false, bloccaRaccoltaProssimoGiocatore: false },
 };
 
-// 🔧 SEGNAPOSTO — da completare quando le regole specifiche saranno definite.
-// Punti noti da Giacomo, ancora da chiarire in dettaglio:
-// - Mazzo senza jolly (104 carte)
-// - Bonus punteggio più alti (es. burraco "da 500" e "da 1000")
-// - Combinazioni ammesse: niente tris, solo scale + combinazione speciale
-//   di soli assi
-// - Raccolta scarti bloccata in alcune condizioni (da specificare)
-export const VARIANTE_TECLA: VarianteGioco = {
-  id: 'tecla',
-  nome: 'Tecla',
-  descrizione: '⚠️ Variante non ancora completamente definita — segnaposto.',
-  configMazzo: {
-    includiJolly: false, // da confermare
-  },
-  regolePunteggio: {
-    ...REGOLE_STANDARD,
-    nome: 'Tecla',
-    // bonusBurraco500 e bonusBurraco1000 da definire
-  },
-  regoleValidazione: {
-    tipiCombinazioneAmmessi: ['scala'], // niente 'tris', da confermare il resto
-    raccoltaScartiSempreLibera: false, // da definire la regola di blocco esatta
-  },
+export const REGOLE_BURRACO_CLASSICO: RegoleVariante = {
+  id: 'classico',
+  nome: 'Burraco Classico',
+  includiJolly: false,
+  combinazioniAmmesse: true,
+  combinazioniValoriEsclusi: [0, 2],
+  combinazioniValoriRistretti: [1], // solo Assi
+  combinazioniBonusSoglie: [
+    { soglia: 4, bonus: 100 },
+    { soglia: 8, bonus: 200 }, // cumulativo: a 8 assi, bonus totale 300
+  ],
+  livelliAmmessi: ['sporco', 'pulito'], // niente semipulito/super/reale
+  chiusuraRichiedePulitoOSuperiore: true,
+  scartiBloccati: false,
+  regolaTreRosso: { attiva: false, bonusPerBurraco: 0, pescataExtra: false },
+  regolaTreNero: { attiva: false, bloccaRaccoltaProssimoGiocatore: false },
 };
 
-export const VARIANTI_DISPONIBILI: VarianteGioco[] = [
-  VARIANTE_BURRACO_ITALIANO,
-  VARIANTE_TECLA,
+export const REGOLE_BURRACO_STBL: RegoleVariante = {
+  id: 'stbl',
+  nome: 'Burraco STBL',
+  includiJolly: true,
+  combinazioniAmmesse: false,
+  combinazioniValoriEsclusi: [0, 2],
+  combinazioniValoriRistretti: null,
+  combinazioniBonusSoglie: [],
+  livelliAmmessi: ['sporco', 'semipulito', 'pulito', 'super', 'reale'],
+  chiusuraRichiedePulitoOSuperiore: false,
+  scartiBloccati: true,
+  regolaTreRosso: { attiva: false, bonusPerBurraco: 0, pescataExtra: false },
+  regolaTreNero: { attiva: false, bloccaRaccoltaProssimoGiocatore: false },
+};
+
+export const REGOLE_BURRACO_BLOCCATO: RegoleVariante = {
+  id: 'bloccato',
+  nome: 'Burraco Bloccato',
+  includiJolly: true,
+  combinazioniAmmesse: false,
+  combinazioniValoriEsclusi: [0, 2],
+  combinazioniValoriRistretti: null,
+  combinazioniBonusSoglie: [],
+  livelliAmmessi: ['sporco', 'pulito'], // niente semipulito/super/reale
+  chiusuraRichiedePulitoOSuperiore: false,
+  scartiBloccati: true,
+  regolaTreRosso: { attiva: false, bonusPerBurraco: 0, pescataExtra: false },
+  regolaTreNero: { attiva: false, bloccaRaccoltaProssimoGiocatore: false },
+};
+
+export const REGOLE_BURRACO_REALE: RegoleVariante = {
+  id: 'reale',
+  nome: 'Burraco Reale',
+  includiJolly: false,
+  combinazioniAmmesse: false,
+  combinazioniValoriEsclusi: [0, 2],
+  combinazioniValoriRistretti: null,
+  combinazioniBonusSoglie: [],
+  livelliAmmessi: ['sporco', 'pulito', 'super', 'reale'], // niente semipulito
+  chiusuraRichiedePulitoOSuperiore: true,
+  scartiBloccati: false,
+  regolaTreRosso: { attiva: false, bonusPerBurraco: 0, pescataExtra: false },
+  regolaTreNero: { attiva: false, bloccaRaccoltaProssimoGiocatore: false },
+};
+
+export const REGOLE_TRANCA: RegoleVariante = {
+  id: 'tranca',
+  nome: 'Tranca',
+  includiJolly: true,
+  combinazioniAmmesse: true,
+  combinazioniValoriEsclusi: [0, 2, 3], // in più: mai valore 3
+  combinazioniValoriRistretti: null,
+  combinazioniBonusSoglie: [],
+  livelliAmmessi: ['sporco', 'pulito'], // niente semipulito/super/reale
+  chiusuraRichiedePulitoOSuperiore: true,
+  scartiBloccati: true,
+  regolaTreRosso: { attiva: true, bonusPerBurraco: 100, pescataExtra: true },
+  regolaTreNero: { attiva: true, bloccaRaccoltaProssimoGiocatore: true },
+};
+
+export const TUTTE_LE_VARIANTI: RegoleVariante[] = [
+  REGOLE_BURRACO_ITALIANO,
+  REGOLE_BURRACO_CLASSICO,
+  REGOLE_BURRACO_STBL,
+  REGOLE_BURRACO_BLOCCATO,
+  REGOLE_BURRACO_REALE,
+  REGOLE_TRANCA,
 ];
 
-export function trovaVarianteById(id: string): VarianteGioco | undefined {
-  return VARIANTI_DISPONIBILI.find(v => v.id === id);
+export function trovaRegoleVarianteById(id: string): RegoleVariante | undefined {
+  return TUTTE_LE_VARIANTI.find(v => v.id === id);
 }

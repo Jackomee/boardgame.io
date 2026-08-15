@@ -2,8 +2,8 @@ import type { Game } from 'boardgame.io';
 import { costruisciMazzoOrdinato, shuffleEmpirico, tagliaSemplice } from './shuffle';
 import type { Carta } from './shuffle';
 import { determinaVincitoreSorteggio } from './sorteggio';
-import { REGOLE_BURRACO_ITALIANO } from './regole-varianti';
-import type { RegoleVariante } from './regole-varianti';
+import { REGOLE_BURRACO_ITALIANO } from './varianti';
+import type { RegoleVariante } from './varianti';
 
 // Ri-esportiamo Carta così App.tsx continua a importarlo da qui
 // (import type { Carta } from './game'), come prima.

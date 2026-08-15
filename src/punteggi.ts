@@ -1,12 +1,19 @@
 // ============================================================================
 // PUNTEGGI - Burraco
 // ============================================================================
-// Calcolo del valore in punti delle carte, delle combinazioni calate a terra
-// (con bonus burraco sporco/pulito), del bonus di chiusura mano, e del
-// controvalore delle carte rimaste in mano a fine mano.
+// Calcolo del valore in punti delle carte, del punteggio delle combinazioni
+// calate a terra (usando il motore di riconoscimento pattern qui sotto), del
+// bonus di chiusura mano, e del controvalore delle carte rimaste in mano a
+// fine mano.
+//
+// Il TIPO di combinazione (base/sporco/pulito/semipulito/super/reale) e le
+// regole di ammissibilità per variante vivono in varianti.ts (RegoleVariante,
+// dati puri condivisi con G e con il bot). Questo file si occupa SOLO del
+// calcolo punti, non della validazione/ammissibilità delle mosse.
 // ============================================================================
 
 import type { Carta } from './shuffle';
+import type { RegoleVariante } from './varianti';
 
 // ----------------------------------------------------------------------------
 // 🃏 Valore in punti di una singola carta
@@ -21,74 +28,168 @@ export function valoreCarta(carta: Carta): number {
 }
 
 // ----------------------------------------------------------------------------
-// 🏛️ Combinazioni calate a terra
+// 🏛️ Combinazioni calate a terra (rappresentazione dati)
 // ----------------------------------------------------------------------------
-export type TipoCombinazione = 'scala' | 'tris' | 'altro'; // estensibile
+export type FamigliaCombinazione = 'scala' | 'pari_valore';
 
 export interface Combinazione {
   id: string;
   carte: Carta[];
-  tipo: TipoCombinazione;
-}
-
-// Una combinazione è "burraco" quando raggiunge 7 o più carte.
-// È "pulito" se nessuna carta è un Jolly, "sporco" se contiene almeno un Jolly.
-export function eBurraco(combinazione: Combinazione): boolean {
-  return combinazione.carte.length >= 7;
-}
-
-export function eBurracoPulito(combinazione: Combinazione): boolean {
-  return eBurraco(combinazione) && !combinazione.carte.some(c => c.tipo === 'Jolly');
-}
-
-export function eBurracoSporco(combinazione: Combinazione): boolean {
-  return eBurraco(combinazione) && combinazione.carte.some(c => c.tipo === 'Jolly');
+  famiglia: FamigliaCombinazione; // "scala" o "pari_valore" — vedi VARIANTI_DI_GIOCO.md
 }
 
 // ----------------------------------------------------------------------------
-// 🎛️ Regole di variante — bonus configurabili, estensibili in futuro
+// 🎯 Riconoscimento pari-valore (base/sporco/pulito) — vedi
+// riconoscimento-combinazioni originale, ora integrato qui. Il motore delle
+// SCALE (contiguità, range assoluti Super/Reale, semipulito) non è ancora
+// scritto — quando lo sarà, andrà anch'esso qui o in un modulo dedicato
+// importato da qui.
 // ----------------------------------------------------------------------------
-// Ogni variante di gioco (Burraco Italiano, Tecla, ecc.) ha il proprio
-// oggetto RegoleVariante. Oggi sono popolati solo i bonus standard; i campi
-// opzionali sottostanti sono predisposti per varianti future (es. "burraco
-// da 500/1000 punti") e restano `undefined` finché non vengono specificati
-// — calcolaPunteggioCombinazione li ignora se assenti.
-export interface RegoleVariante {
-  nome: string; // es. "Burraco Italiano", "Tecla" — mostrato in lobby
+export type LivelloCombinazione = 'pulito' | 'sporco' | 'base' | 'non_valida';
 
-  bonusBurracoSporco: number;
-  bonusBurracoPulito: number;
-  bonusChiusuraMano: number;
-
-  // 🔧 Bonus opzionali per varianti future — da riempire quando le regole
-  // specifiche di ciascuna variante saranno definite in dettaglio.
-  bonusBurraco500?: number; // es. burraco con caratteristiche specifiche da 500 punti
-  bonusBurraco1000?: number; // es. burraco con caratteristiche specifiche da 1000 punti
-  bonusScalaReale?: number;
+export interface RisultatoRiconoscimento {
+  livello: LivelloCombinazione;
+  valore: number | null;
+  numeroCarteVere: number;
+  numeroWildcard: number;
+  bonusSoglia: number; // bonus a soglie di quantità (es. Classico/Assi), 0 se non applicabile
+  motivoNonValida?: string;
 }
 
-export const REGOLE_STANDARD: RegoleVariante = {
-  nome: 'Burraco Italiano',
-  bonusBurracoSporco: 100,
-  bonusBurracoPulito: 200,
-  bonusChiusuraMano: 100,
+function eWildcardInCombinazione(carta: Carta, valoreCombinazione: number): boolean {
+  if (carta.tipo === 'Jolly') return true;
+  if (carta.tipo === 'Pinella') return valoreCombinazione !== 2;
+  return false;
+}
+
+export function riconosciCombinazionePariValore(carte: Carta[]): RisultatoRiconoscimento {
+  if (carte.length < 3) {
+    return { livello: 'non_valida', valore: null, numeroCarteVere: 0, numeroWildcard: 0, bonusSoglia: 0, motivoNonValida: 'Servono almeno 3 carte per una combinazione.' };
+  }
+
+  const tuttiJolly = carte.every(c => c.tipo === 'Jolly');
+  if (tuttiJolly) {
+    return { livello: 'non_valida', valore: null, numeroCarteVere: 0, numeroWildcard: carte.length, bonusSoglia: 0, motivoNonValida: 'Una combinazione di soli Jolly non è mai ammessa.' };
+  }
+
+  const cartaConValore = carte.find(c => c.tipo !== 'Jolly');
+  if (!cartaConValore) {
+    return { livello: 'non_valida', valore: null, numeroCarteVere: 0, numeroWildcard: carte.length, bonusSoglia: 0, motivoNonValida: 'Impossibile determinare il valore.' };
+  }
+  const valoreCombinazione = cartaConValore.valore;
+
+  // Regola generale valida in TUTTE le varianti: la combinazione di 2
+  // (pinelle) non è mai ammessa (vedi VARIANTI_DI_GIOCO.md).
+  if (valoreCombinazione === 2) {
+    return { livello: 'non_valida', valore: 2, numeroCarteVere: 0, numeroWildcard: 0, bonusSoglia: 0, motivoNonValida: 'La combinazione di pinelle (valore 2) non è mai ammessa.' };
+  }
+
+  const carteVere = carte.filter(c => !eWildcardInCombinazione(c, valoreCombinazione));
+  const carteWildcard = carte.filter(c => eWildcardInCombinazione(c, valoreCombinazione));
+
+  const tutteStessoValore = carteVere.every(c => c.valore === valoreCombinazione);
+  if (!tutteStessoValore) {
+    return { livello: 'non_valida', valore: null, numeroCarteVere: carteVere.length, numeroWildcard: carteWildcard.length, bonusSoglia: 0, motivoNonValida: 'Le carte non condividono tutte lo stesso valore.' };
+  }
+
+  // Tetto fisico: max 8 carte pulite, max 9 se sporca (2 mazzi × 4 semi = 8 copie max per valore)
+  if (carteWildcard.length === 0 && carte.length > 8) {
+    return { livello: 'non_valida', valore: valoreCombinazione, numeroCarteVere: carteVere.length, numeroWildcard: 0, bonusSoglia: 0, motivoNonValida: 'Superato il limite fisico di 8 carte pulite dello stesso valore.' };
+  }
+  if (carteWildcard.length >= 1 && carte.length > 9) {
+    return { livello: 'non_valida', valore: valoreCombinazione, numeroCarteVere: carteVere.length, numeroWildcard: carteWildcard.length, bonusSoglia: 0, motivoNonValida: 'Superato il limite fisico di 9 carte (8 vere + wildcard).' };
+  }
+
+  // Massimo 1 wildcard attiva per combinazione
+  if (carteWildcard.length > 1) {
+    return { livello: 'non_valida', valore: valoreCombinazione, numeroCarteVere: carteVere.length, numeroWildcard: carteWildcard.length, bonusSoglia: 0, motivoNonValida: 'Massimo una wildcard attiva ammessa per combinazione.' };
+  }
+
+  const totaleCarte = carte.length;
+  const haWildcard = carteWildcard.length === 1;
+
+  let livello: LivelloCombinazione;
+  if (totaleCarte >= 7 && !haWildcard) {
+    livello = 'pulito';
+  } else if (totaleCarte >= 7 && haWildcard) {
+    livello = 'sporco';
+  } else {
+    livello = 'base';
+  }
+
+  return { livello, valore: valoreCombinazione, numeroCarteVere: carteVere.length, numeroWildcard: carteWildcard.length, bonusSoglia: 0 };
+}
+
+/**
+ * Riconoscimento filtrato per variante: applica esclusioni di valore,
+ * restrizioni, ammissibilità del tipo, retrocessione al livello più alto
+ * disponibile, e calcolo del bonus a soglie (es. Classico/Assi).
+ */
+export function riconosciCombinazionePariValorePerVariante(
+  carte: Carta[],
+  regole: RegoleVariante
+): RisultatoRiconoscimento {
+  const risultatoBase = riconosciCombinazionePariValore(carte);
+
+  if (!regole.combinazioniAmmesse) {
+    return { ...risultatoBase, livello: 'non_valida', bonusSoglia: 0, motivoNonValida: 'Le combinazioni pari-valore non sono ammesse in questa variante.' };
+  }
+
+  if (risultatoBase.livello === 'non_valida' || risultatoBase.valore === null) {
+    return risultatoBase;
+  }
+
+  if (regole.combinazioniValoriEsclusi.includes(risultatoBase.valore)) {
+    return { ...risultatoBase, livello: 'non_valida', bonusSoglia: 0, motivoNonValida: `Il valore ${risultatoBase.valore} è escluso dalle combinazioni in questa variante.` };
+  }
+
+  if (regole.combinazioniValoriRistretti && !regole.combinazioniValoriRistretti.includes(risultatoBase.valore)) {
+    return { ...risultatoBase, livello: 'non_valida', bonusSoglia: 0, motivoNonValida: `Questa variante ammette combinazioni pari-valore solo per i valori: ${regole.combinazioniValoriRistretti.join(', ')}.` };
+  }
+
+  let livelloFinale = risultatoBase.livello;
+  if (livelloFinale === 'pulito' && !regole.livelliAmmessi.includes('pulito')) {
+    livelloFinale = 'base';
+  }
+  if (livelloFinale === 'sporco' && !regole.livelliAmmessi.includes('sporco')) {
+    livelloFinale = 'base';
+  }
+
+  let bonusSoglia = 0;
+  for (const s of regole.combinazioniBonusSoglie) {
+    if (carte.length >= s.soglia) bonusSoglia += s.bonus;
+  }
+
+  return { ...risultatoBase, livello: livelloFinale, bonusSoglia };
+}
+
+// ----------------------------------------------------------------------------
+// 🧮 Punteggio di una singola combinazione (somma carte + eventuale bonus)
+// ----------------------------------------------------------------------------
+// NOTA: oggi gestisce correttamente il calcolo per le combinazioni pari-
+// valore (famiglia 'pari_valore'). Il calcolo per le scale userà lo stesso
+// principio (somma carte + bonus dipendente dal livello) una volta che il
+// motore di riconoscimento scale sarà scritto — punti fermi già validi:
+// sporco=100, pulito=200 (bonus fissi, indipendenti dalla famiglia).
+const BONUS_PER_LIVELLO: Record<LivelloCombinazione, number> = {
+  base: 0,
+  sporco: 100,
+  pulito: 200,
+  non_valida: 0,
 };
 
-// ----------------------------------------------------------------------------
-// 🧮 Punteggio di una singola combinazione (somma carte + eventuale bonus burraco)
-// ----------------------------------------------------------------------------
 export function calcolaPunteggioCombinazione(
   combinazione: Combinazione,
-  regole: RegoleVariante = REGOLE_STANDARD
+  regole: RegoleVariante
 ): number {
   const puntiCarte = combinazione.carte.reduce((tot, c) => tot + valoreCarta(c), 0);
 
   let bonus = 0;
-  if (eBurracoPulito(combinazione)) {
-    bonus = regole.bonusBurracoPulito;
-  } else if (eBurracoSporco(combinazione)) {
-    bonus = regole.bonusBurracoSporco;
+  if (combinazione.famiglia === 'pari_valore') {
+    const risultato = riconosciCombinazionePariValorePerVariante(combinazione.carte, regole);
+    bonus = BONUS_PER_LIVELLO[risultato.livello] + risultato.bonusSoglia;
   }
+  // TODO: famiglia 'scala' — da collegare quando il motore scale sarà pronto
 
   return puntiCarte + bonus;
 }
@@ -98,7 +199,7 @@ export function calcolaPunteggioCombinazione(
 // ----------------------------------------------------------------------------
 export function calcolaPunteggioCombinazioni(
   combinazioni: Combinazione[],
-  regole: RegoleVariante = REGOLE_STANDARD
+  regole: RegoleVariante
 ): number {
   return combinazioni.reduce((tot, combo) => tot + calcolaPunteggioCombinazione(combo, regole), 0);
 }
@@ -106,8 +207,6 @@ export function calcolaPunteggioCombinazioni(
 // ----------------------------------------------------------------------------
 // 🧮 Controvalore: punti (negativi) delle carte rimaste in mano a fine mano
 // ----------------------------------------------------------------------------
-// Le carte rimaste in mano si "pagano": il loro valore va sottratto dal
-// punteggio del giocatore/squadra.
 export function calcolaControvalore(carteInMano: Carta[]): number {
   return carteInMano.reduce((tot, c) => tot + valoreCarta(c), 0);
 }
@@ -117,20 +216,22 @@ export function calcolaControvalore(carteInMano: Carta[]): number {
 // ----------------------------------------------------------------------------
 export interface RisultatoMano {
   puntiCombinazioni: number;
-  controvaloreMano: number;   // valore delle carte rimaste in mano (da sottrarre)
-  bonusChiusura: number;      // 0 se non ha chiuso, altrimenti regole.bonusChiusuraMano
+  controvaloreMano: number;
+  bonusChiusura: number;
   totale: number;
 }
+
+const BONUS_CHIUSURA_FISSO = 100; // vedi FLUSSO_GIOCO.md sezione 8
 
 export function calcolaRisultatoMano(
   combinazioni: Combinazione[],
   carteInMano: Carta[],
   haChiuso: boolean,
-  regole: RegoleVariante = REGOLE_STANDARD
+  regole: RegoleVariante
 ): RisultatoMano {
   const puntiCombinazioni = calcolaPunteggioCombinazioni(combinazioni, regole);
   const controvaloreMano = calcolaControvalore(carteInMano);
-  const bonusChiusura = haChiuso ? regole.bonusChiusuraMano : 0;
+  const bonusChiusura = haChiuso ? BONUS_CHIUSURA_FISSO : 0;
 
   const totale = puntiCombinazioni - controvaloreMano + bonusChiusura;
 
