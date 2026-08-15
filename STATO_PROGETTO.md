@@ -1,12 +1,12 @@
 # Burraco Online — Stato del Progetto
 
-Ultimo aggiornamento: 14 agosto 2026
+Ultimo aggiornamento: 15 agosto 2026
 
 ## Architettura generale
 - **Backend / logica di gioco**: `boardgame.io` (dipendenza pnpm)
 - **Frontend**: React 19 + Vite + TypeScript, package manager `pnpm`
-- **Styling**: Foglio di stile unico modulare [`src/burraco.css`](file:///Users/giacomorustioni/burraco-agent/burraco-game/src/burraco.css) con token fluidi, responsive design e viewport 100% senza scrollbar
-- **Set Carte**: illustrazioni SVG vettoriali in `public/cards/` con convenzione poker standard gestite da [`src/carte-svg.ts`](file:///Users/giacomorustioni/burraco-agent/burraco-game/src/carte-svg.ts)
+- **Styling**: Foglio di stile unico modulare `src/burraco.css` con token fluidi, responsive design e viewport 100% senza scrollbar
+- **Set Carte**: illustrazioni SVG vettoriali in `public/cards/` con convenzione poker standard gestite da `src/carte-svg.ts`
 - **Obiettivo finale**: app client-server in rete con tavoli da 4 posti (anche 2 e 3 giocatori), gestione lobby, punteggi e varianti di gioco
 
 ---
@@ -22,13 +22,30 @@ Ultimo aggiornamento: 14 agosto 2026
 - Transizione pulita alla fase di gioco normale (`endIf: G.sorteggioCompletato`)
 
 ✅ **Fase Gioco & Setup Tavolo**:
-- Distribuzione 11 carte per giocatore (4 giocatori)
-- Formazione di due pozzetti (11 carte ciascuno; predisposizione per pozzetto da 18 a 3 giocatori)
+- Distribuzione 11 carte per giocatore (2, 3 e 4 giocatori)
+- Formazione di due pozzetti (11 carte ciascuno; pozzetto da 18 a 3 giocatori)
 - Monte scarti con prima carta scoperta iniziale
 - Mosse implementate:
-  - `pescaCarta`: pesca dal mazzo coperto
-  - `raccogliScarti`: raccoglie l'intero monte scarti
-  - `scartaCarta`: scarto di una carta dalla mano e passaggio del turno (`events.endTurn()`)
+  - `pescaCarta`: pesca 1 carta dal mazzo coperto
+  - `raccogliScarti`: raccoglie l'intero monte scarti (in blocco, standard burraco)
+  - `prendePozzetto`: prende il pozzetto di competenza della propria linea
+  - `calaCombinazione`: valida e cala una nuova combinazione sulla propria linea
+  - `legaCarta`: attacca carte a una combinazione esistente della propria linea
+  - `scartaCarta`: scarto di una carta con vincoli (niente chiusura a 0 senza requisiti, niente matta come ultima carta) e passaggio del turno (`events.endTurn()`)
+  - `nuovaMano`: ricostruisce il mazzo e ruota i ruoli per la mano successiva
+
+✅ **Linee (coppie) e stato di gioco**:
+- Composizione automatica delle linee: NS (player 0,2) vs EO (player 1,3) a 4 giocatori; singole a 2; solista+coppia a 3 (`costruisciLinee()`)
+- Combinazioni calate raggruppate per linea, mappa giocatore→linea, associazione pozzetto→linea
+- Tracciamento requisiti di chiusura per linea: `haPresoPozzetto`, `haFattoBurraco`, `haChiuso`
+- `PlayerState.carteAppenaArrivate`: carte pescate/raccolte nel turno corrente (per evidenziazione UI)
+
+✅ **Meccaniche avanzate**:
+- **Chiusura al volo**: esaurendo le carte calando con i requisiti di linea, presa automatica del pozzetto e turno che continua fino allo scarto finale
+- **Esaurimento mazzo**: riciclo pozzetto superiore poi inferiore (FLUSSO_GIOCO.md sezione 7.1/7.2)
+- **Stallo vero**: condizione 1 mazzo + 1 scarti → fine mano senza bonus chiusura (7.3)
+- **Conteggio fine mano**: `calcolaRisultatoMano()` + penalità pozzetto non preso (−100) per linea, chiamato in `onEnd` del turno
+- **Fine partita**: `partitaFinita()` (secca dopo 1 mano / soglia a punteggio 505/1005/1505/2005) con `endIf` della fase gioco
 
 ### 2. UI e Tavolo di Gioco Reattivo (`App.tsx`, `burraco.css`)
 ✅ **Adattamento Viewport 100% (Zero barre di scorrimento)**:
@@ -55,32 +72,41 @@ Ultimo aggiornamento: 14 agosto 2026
 - Specchietto delle 4 carte estratte **sempre visibile e mai coperto da popup**.
 - Banner di proclamazione vincitore e pulsante di avvio partita integrati direttamente sotto le carte.
 
-### 3. Punteggi e Calcoli (`punteggi.ts`)
+⚠️ **Collegamento UI mosse (in corso)**:
+- Le mosse di gioco (`calaCombinazione`, `legaCarta`, `prendePozzetto`, ecc.) sono implementate nel game state ma non ancora collegate ai controlli click in `App.tsx`. L'adattamento della UI per il modello di interazione click (carte appena arrivate evidenziate, selezione multipla, click su zona scarti/linea) è il prossimo passo.
+
+### 3. Punteggi e Calcoli (`punteggi.ts`, `giocatore.ts`)
 ✅ **Regolamento Federale implementato**:
 - `valoreCarta()`: Jolly 30, Pinella (2) 20, Asso 15, Figure/10/9/8 = 10, 7..3 = 5
 - `eBurraco()`, `eBurracoPulito()` (200 pt), `eBurracoSporco()` (100 pt)
 - `calcolaPunteggioCombinazione()`, `calcolaControvalore()` (carte in mano da detrarre)
-- `calcolaRisultatoMano()`: totale combinazioni + chiusura (100 pt) − penalità pozzetto (−100 pt) − carte residue
+- `calcolaRisultatoMano()`: totale combinazioni + chiusura (100 pt) − controvalore carte residue
+- `giocatore.ts`: tabella Victory Points federale, `calcolaScambioPunti()`, `calcolaScambioPunti3Giocatori()`, `dividiPuntiCoppia()`, `applicaEsitoPartita()`
 
-### 4. Varianti di Gioco (`varianti.ts`)
-✅ `VARIANTE_BURRACO_ITALIANO` (standard) e scheletro estensibile per varianti future (`VARIANTE_TECLA`, ecc.).
+### 4. Varianti di Gioco (`regole-varianti.ts`)
+✅ 6 varianti reali come dati serializzabili (fonte unica di verità per `RegoleVariante`):
+- `REGOLE_BURRACO_ITALIANO`, `REGOLE_BURRACO_CLASSICO`, `REGOLE_BURRACO_STBL`, `REGOLE_BURRACO_BLOCCATO`, `REGOLE_BURRACO_REALE`, `REGOLE_TRANCA`
+- Ogni variante definisce: mazzo (jolly sì/no), combinazioni ammesse, valori esclusi/ristretti, livelli di scala ammessi, regole di chiusura, blocco scarti, regole del 3 (Tranca)
+- `punteggi.ts` reimporta `RegoleVariante` e `REGOLE_STANDARD` da qui (unificazione completata).
 
-### 5. Bot e Strategia (`bot.ts`, `Strategia_Bot.md`)
-✅ Documentazione strategica dettagliata ed euristica bot predisposta per le decisioni di gioco.
+### 5. Motore Combinazioni (`combinazioni.ts`, `riconoscimento-combinazioni.ts`)
+✅ Validazione e gestione combinazioni:
+- `validaCombinazione()`, `creaCombinazione()`, `puoAttaccareCarte()`
+- Scale (sequenze stesso seme), tris/gruppi (stesso valore, semi diversi, max 1 matta)
+- Riconoscimento Burraco (≥7 carte), pulito vs sporco, posizionamento matte
+
+### 6. Bot e Strategia (`bot.ts`, `Strategia_Bot.md`)
+✅ Documentazione strategica dettagliata ed euristica bot predisposta per le decisioni di gioco (12 valutatori, integrazione MCTSBot).
 
 ---
 
 ## Cosa NON esiste ancora (prossimi passi)
 
-1. **Logica di calata e legatura combinazioni (Melds)**:
-   - Validazione delle scale (sequenze dello stesso seme) e combinazioni (tris/quartine).
-   - Regole di posizionamento delle matte (jolly e pinelle) e vincoli di sostituzione pinella/jolly.
-   - Mossa `calaCombinazione` e `legaCarta` nel game state di `game.ts`.
-2. **Integrazione completa punteggi e fine mano in `game.ts`**:
-   - Chiusura della mano (al volo vs con scarto), verifica dei requisiti di linea (burraco realizzato + pozzetto preso).
-   - Chiamata a `calcolaRisultatoMano()` e aggiornamento del punteggio partita cumulativo.
-3. **Ricostruzione del mazzo e rotazione ruoli per le mani successive** (modalità a punteggio).
-4. **Lobby & Matchmaking multigiocatore** (client-server).
+1. **Collegamento UI ↔ mosse di gioco** in `App.tsx`: zone cliccabili (mazzo, scarti, propria linea), evidenziazione carte appena arrivate (15% più scure), selezione multipla con carta alzata+illuminata, validazione al click sulla zona di destinazione.
+2. **Scambio Victory Points a fine partita** in `game.ts`: integrazione di `calcolaScambioPunti()` / `calcolaScambioPunti3Giocatori()` e `applicaEsitoPartita()` (la logica è in `giocatore.ts`, va chiamata a fine partita).
+3. **Timeout di connessione** (150 secondi) — comportamento alla mano/partita in corso se un giocatore va in timeout.
+4. **Gestione abbandono volontario** a partita in corso (chi subentra? bot? la partita si annulla?).
+5. **Lobby & Matchmaking multigiocatore** (client-server reale, server boardgame.io).
 
 ---
 

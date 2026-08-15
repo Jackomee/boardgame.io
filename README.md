@@ -19,7 +19,7 @@ Applicazione web moderna per il gioco del **Burraco**, costruita con **React 19*
 - **Set Grafico Vettoriale**:
   - Illustrazioni SVG complete in `public/cards/` con convenzione standard poker (2-9, TD, A, J, Q, K, Jolly, dorsi).
 - **Architettura Stili Unificata**:
-  - Unico file CSS modulare in [`src/burraco.css`](file:///Users/giacomorustioni/burraco-agent/burraco-game/src/burraco.css) con token fluidi e classi semantiche.
+  - Unico file CSS modulare in `src/burraco.css` con token fluidi e classi semantiche.
 - **Regole & Calcolo Punteggi**:
   - Moduli certificati per il calcolo dei punteggi di mano, burrachi puliti/sporchi, penalità e Victory Points federali (`punteggi.ts`, `giocatore.ts`).
 
@@ -49,23 +49,28 @@ pnpm run lint
 
 ```
 burraco-game/
-├── public/cards/         # Asset SVG vettoriali delle carte e dei dorsi
+├── public/cards/                  # Asset SVG vettoriali delle carte e dei dorsi
 ├── src/
-│   ├── App.tsx           # Componenti React del tavolo di gioco e del sorteggio
-│   ├── burraco.css       # Foglio di stile unico del gioco (layout, feltro, carte)
-│   ├── game.ts           # Game state, fasi (sorteggio, gioco) e mosse boardgame.io
-│   ├── carte-svg.ts      # Mapping logico tra Carta e nome file SVG
-│   ├── shuffle.ts        # Algoritmo di mescolamento empirico (riffle pesati)
-│   ├── sorteggio.ts      # Logica di comparazione per determinazione giocatore di mano
-│   ├── punteggi.ts       # Calcolo punteggi combinazioni, burraco e smazzata
-│   ├── giocatore.ts      # Modello giocatore, statistiche e scambio Victory Points
-│   ├── ordinamento.ts    # Algoritmi di ordinamento mano (per valore / seme)
-│   ├── varianti.ts       # Registro varianti di gioco (Burraco Italiano, Tecla, ecc.)
-│   ├── bot.ts            # Euristica e intelligenza artificiale per bot
-│   └── main.tsx          # Entry point React
-├── FLUSSO_GIOCO.md       # Specifiche complete sul ciclo di vita della partita
-├── UI.md                 # Specifiche di interfaccia grafica e interazioni
-├── STATO_PROGETTO.md     # Stato di avanzamento e roadmap delle funzionalità
-├── SHUFFLE.md            # Dettagli matematici e pesi dello shuffle empirico
-└── VARIANTI_DI_GIOCO.md  # Specifiche delle varianti supportate
+│   ├── App.tsx                    # Componenti React del tavolo di gioco e del sorteggio
+│   ├── burraco.css                # Foglio di stile unico del gioco (layout, feltro, carte)
+│   ├── game.ts                    # Game state, fasi (sorteggio, gioco) e mosse boardgame.io
+│   ├── carte-svg.ts               # Mapping logico tra Carta e nome file SVG
+│   ├── shuffle.ts                 # Algoritmo di mescolamento empirico (riffle pesati) + tipi Carta/Seme/Valore
+│   ├── sorteggio.ts                # Logica di comparazione per determinazione giocatore di mano
+│   ├── punteggi.ts                 # Calcolo punteggi combinazioni, burraco e smazzata
+│   ├── giocatore.ts                # Modello giocatore, statistiche e scambio Victory Points
+│   ├── regole-varianti.ts          # Fonte unica RegoleVariante + 6 varianti reali (Italiano, Classico, STBL, Bloccato, Reale, Tranca)
+│   ├── combinazioni.ts             # Motore validazione/gestione combinazioni (scale, tris, burraco)
+│   ├── riconoscimento-combinazioni.ts # Riconoscimento combinazioni pari-valore per variante
+│   ├── elabora-dati.ts              # Ricostruzione dati empirici shuffle
+│   ├── ordinamento.ts              # Algoritmi di ordinamento mano (per valore / seme)
+│   ├── bot.ts                      # Euristica e intelligenza artificiale per bot (MCTS)
+│   └── main.tsx                    # Entry point React
+├── FLUSSO_GIOCO.md                 # Specifiche complete sul ciclo di vita della partita
+├── UI.md                           # Specifiche di interfaccia grafica e interazioni
+├── STATO_PROGETTO.md               # Stato di avanzamento e roadmap delle funzionalità
+├── SHUFFLE.md                      # Dettagli matematici e pesi dello shuffle empirico
+├── VARIANTI_DI_GIOCO.md            # Specifiche delle varianti supportate
+├── Strategia_Bot.md                # Documentazione strategia del bot
+└── SETUP_DEV.md                    # Setup ambiente di sviluppo locale
 ```

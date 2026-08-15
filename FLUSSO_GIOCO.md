@@ -339,14 +339,22 @@ partite singole.
 
 ## 10. Cosa manca ancora da specificare (prossime sessioni)
 
+> **Aggiornamento 15/08/2026**: l'integrazione tecnica in `game.ts` delle
+> fasi, dei turni e delle mosse (sorteggio, pesca, raccolta scarti, presa
+> pozzetto, calata/legatura combinazioni, scarto con vincoli, chiusura al
+> volo, esaurimento mazzo, stallo, conteggio fine mano, rotazione ruoli,
+> fine partita) e la validazione delle combinazioni (`combinazioni.ts`)
+> sono ora **implementate**. Vedi `STATO_PROGETTO.md` per lo stato attuale.
+
+Restano da specificare/implementare:
+
+- **Collegamento UI ↔ mosse** in `App.tsx` (zone cliccabili, evidenziazione
+  carte appena arrivate, selezione multipla, validazione al click).
+- **Scambio Victory Points a fine partita** in `game.ts` (la logica e in
+  `giocatore.ts`, va chiamata a fine partita).
 - Timeout di connessione (150 secondi, già menzionato per l'affidabilità
   giocatore) — comportamento esatto: cosa succede alla mano/partita in corso
   se un giocatore va in timeout?
 - Gestione abbandono volontario a partita in corso (chi subentra? bot? la
   partita si annulla?)
-- Validazione dettagliata delle combinazioni valide (sequenze vs
-  combinazioni, posizionamento matte, regole di "legare" carte già trattate
-  nel PDF federale ma da tradurre in logica di validazione)
-- Integrazione tecnica in `game.ts` di tutto questo flusso (stati del gioco
-  boardgame.io: fasi, turni, mosse necessarie)
 - Sistema di matchmaking/lobby reale (attualmente solo specificato a parole)

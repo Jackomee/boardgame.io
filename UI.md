@@ -8,7 +8,7 @@ Specifica delle schermate e delle interazioni lato client. Da consultare insieme
 
 ## 1. Architettura Styling & Responsive Viewport
 
-- **Foglio di stile unico**: tutti gli stili del gioco sono riuniti in [`src/burraco.css`](file:///Users/giacomorustioni/burraco-agent/burraco-game/src/burraco.css).
+- **Foglio di stile unico**: tutti gli stili del gioco sono riuniti in `src/burraco.css`.
 - **100% Viewport Coverage**: l'applicazione occupa esattamente `100dvh` / `100vh` e `100vw` con `overflow: hidden` globale, eliminando qualsiasi barra di scorrimento della finestra del browser.
 - **Token CSS fluidi (`clamp`)**:
   - Carte standard e ruotate: `--card-w: clamp(44px, 4.3vw, 68px)`, `--card-h: calc(var(--card-w) * 1.4)`.

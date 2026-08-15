@@ -6,7 +6,7 @@ bloccati" e sui vincoli di validazione che caratterizzano ciascuna variante
 di gioco, in attesa di progettare il motore di riconoscimento pattern.
 Nulla di questo è ancora implementato nel codice — è raccolta dati, non
 ancora architettura (Giacomo ha chiesto esplicitamente di attendere il
-quadro completo prima di toccare `punteggi.ts` / `varianti.ts`).
+quadro completo prima di toccare `punteggi.ts` / `regole-regole-varianti.ts`).
 
 ---
 
@@ -250,10 +250,10 @@ combinazioni (probabile nuovo modulo, es. `riconoscimento-combinazioni.ts`),
 che sostituirà/estenderà le attuali `eBurraco()`/`eBurracoSporco()`/
 `eBurracoPulito()` in `punteggi.ts` (oggi basate solo su lunghezza e
 presenza Jolly, insufficienti per le nuove combinazioni). Il risultato di
-questo motore alimenterà sia la validazione mosse (`varianti.ts`,
+questo motore alimenterà sia la validazione mosse (`regole-regole-varianti.ts`,
 `regoleValidazione`) sia il calcolo punteggio finale.
 
-**Nota**: NON aggiornare ancora `punteggi.ts` o `varianti.ts` con questi
+**Nota**: NON aggiornare ancora `punteggi.ts` o `regole-regole-varianti.ts` con questi
 dati — Giacomo ha chiesto esplicitamente di attendere che tutte le
 possibilità siano chiarite prima di toccare il codice. Questo documento è
 la raccolta completa in attesa di quella sessione di progettazione.
