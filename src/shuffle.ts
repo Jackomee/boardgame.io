@@ -10,11 +10,19 @@
 // esattamente la stessa struttura {valori, occorrenze}.
 // ============================================================================
 
+// Tipi nominali per seme e valore, così le combinazioni (combinazioni.ts)
+// possono referenziarli senza ridefinirli. Mantenuti string/number per
+// restare serializzabili dentro G (vedi regole-varianti.ts).
+export type Seme = 'Cuori' | 'Quadri' | 'Fiori' | 'Picche' | 'Jolly';
+export type Valore = number;
+
+export type TipoCarta = 'Normale' | 'Pinella' | 'Jolly';
+
 export interface Carta {
   id: string;
-  valore: number;
-  seme: string;
-  tipo: string;
+  valore: Valore;
+  seme: Seme;
+  tipo: TipoCarta;
   dorso: 'rosso' | 'blu';     // 🔴🔵 distingue i due mazzi da 54 (mazzo 1 / mazzo 2)
   colore: 'rosso' | 'nero';   // stampa: Cuori/Quadri = rosso, Fiori/Picche/Jolly-nero = nero
 }
@@ -101,12 +109,23 @@ export const CONFIG_DEFAULT: ConfigShuffle = {
 // 🎲 Pool consumabile: una tabella pesata che si esaurisce mano a mano che si
 // pesca (senza reinserimento). Quando è vuoto, si ricarica da capo.
 // ----------------------------------------------------------------------------
+// Rng: generatore di casualita iniettabile. Restituisce un numero in [0, 1).
+// In produzione (moves di game.ts) si passa `random.Number` di boardgame.io
+// cosi lo shuffle resta puro e deterministico (seed gestito dal framework);
+// negli utility/test si lascia il default `Math.random`.
+export type Rng = () => number;
+
+const RNG_DEFAULT: Rng = Math.random;
+
 export class PoolConsumabile {
   private valoriRestanti: number[] = [];
   private readonly tabellaOriginale: TabellaPesata;
 
-  constructor(tabella: TabellaPesata) {
+  private readonly rng: Rng;
+
+  constructor(tabella: TabellaPesata, rng: Rng = RNG_DEFAULT) {
     this.tabellaOriginale = tabella;
+    this.rng = rng;
     this.ricarica();
   }
 
@@ -121,7 +140,7 @@ export class PoolConsumabile {
     }
     // mescola il pool prima di iniziare a pescare
     for (let i = this.valoriRestanti.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(this.rng() * (i + 1));
       [this.valoriRestanti[i], this.valoriRestanti[j]] = [this.valoriRestanti[j], this.valoriRestanti[i]];
     }
   }
@@ -140,7 +159,7 @@ export class PoolConsumabile {
 // iniziale e il numero di riffle, che si pescano una sola volta per chiamata
 // e non hanno bisogno di stato persistente tra estrazioni.
 // ----------------------------------------------------------------------------
-export function estraiValorePesato(tabella: TabellaPesata): number {
+export function estraiValorePesato(tabella: TabellaPesata, rng: Rng = RNG_DEFAULT): number {
   const pool: number[] = [];
   for (let i = 0; i < tabella.valori.length; i++) {
     const valore = tabella.valori[i];
@@ -155,19 +174,19 @@ export function estraiValorePesato(tabella: TabellaPesata): number {
   }
 
   for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
 
-  const indice = Math.floor(Math.random() * pool.length);
+  const indice = Math.floor(rng() * pool.length);
   return pool[indice];
 }
 
 // ----------------------------------------------------------------------------
 // ✂️ Taglio iniziale del mazzo in due mucchi
 // ----------------------------------------------------------------------------
-function tagliaMazzo(mazzo: Carta[], config: ConfigShuffle): { sopra: Carta[]; sotto: Carta[] } {
-  const carteSotto = estraiValorePesato(config.taglioIniziale);
+function tagliaMazzo(mazzo: Carta[], config: ConfigShuffle, rng: Rng): { sopra: Carta[]; sotto: Carta[] } {
+  const carteSotto = estraiValorePesato(config.taglioIniziale, rng);
   // Convenzione dati: il valore di taglio rappresenta le carte del mucchio SOTTO,
   // quindi il mucchio SOPRA prende il resto dall'inizio del mazzo.
   const sopra = mazzo.slice(0, mazzo.length - carteSotto);
@@ -181,18 +200,18 @@ function tagliaMazzo(mazzo: Carta[], config: ConfigShuffle): { sopra: Carta[]; s
 // Ogni riffle usa pool FRESCHI (consumabili) per inizio/centro/fine, così i
 // valori pescati durante quel riffle non si ripetono finché il pool non è
 // esaurito e si ricarica.
-function riffleUnico(mazzo: Carta[], config: ConfigShuffle): Carta[] {
-  let { sopra, sotto } = tagliaMazzo(mazzo, config);
+function riffleUnico(mazzo: Carta[], config: ConfigShuffle, rng: Rng): Carta[] {
+  let { sopra, sotto } = tagliaMazzo(mazzo, config, rng);
   const risultato: Carta[] = [];
 
-  const poolInizioSopra = new PoolConsumabile(config.gruppettoInizioSopra);
-  const poolInizioSotto = new PoolConsumabile(config.gruppettoInizioSotto);
-  const poolCentroSopra = new PoolConsumabile(config.gruppettoCentroSopra);
-  const poolCentroSotto = new PoolConsumabile(config.gruppettoCentroSotto);
-  const poolFineSopra = new PoolConsumabile(config.gruppettoFineSopra);
-  const poolFineSotto = new PoolConsumabile(config.gruppettoFineSotto);
+  const poolInizioSopra = new PoolConsumabile(config.gruppettoInizioSopra, rng);
+  const poolInizioSotto = new PoolConsumabile(config.gruppettoInizioSotto, rng);
+  const poolCentroSopra = new PoolConsumabile(config.gruppettoCentroSopra, rng);
+  const poolCentroSotto = new PoolConsumabile(config.gruppettoCentroSotto, rng);
+  const poolFineSopra = new PoolConsumabile(config.gruppettoFineSopra, rng);
+  const poolFineSotto = new PoolConsumabile(config.gruppettoFineSotto, rng);
 
-  let mucchioCorrente: 'sopra' | 'sotto' = Math.random() < config.probabilitaPartenzaSopra ? 'sopra' : 'sotto';
+  let mucchioCorrente: 'sopra' | 'sotto' = rng() < config.probabilitaPartenzaSopra ? 'sopra' : 'sotto';
   let indiceGruppetto = 0;
 
   while (sopra.length > 0 || sotto.length > 0) {
@@ -241,12 +260,12 @@ function riffleUnico(mazzo: Carta[], config: ConfigShuffle): Carta[] {
 // ----------------------------------------------------------------------------
 // 🌟 Shuffle completo: N riffle in sequenza
 // ----------------------------------------------------------------------------
-export function shuffleEmpirico(mazzoIniziale: Carta[], config: ConfigShuffle = CONFIG_DEFAULT): Carta[] {
-  const numeroRiffle = estraiValorePesato(config.numeroRiffle);
+export function shuffleEmpirico(mazzoIniziale: Carta[], config: ConfigShuffle = CONFIG_DEFAULT, rng: Rng = RNG_DEFAULT): Carta[] {
+  const numeroRiffle = estraiValorePesato(config.numeroRiffle, rng);
 
   let mazzo = [...mazzoIniziale];
   for (let i = 0; i < numeroRiffle; i++) {
-    mazzo = riffleUnico(mazzo, config);
+    mazzo = riffleUnico(mazzo, config, rng);
   }
 
   return mazzo;
@@ -260,9 +279,9 @@ export function shuffleEmpirico(mazzoIniziale: Carta[], config: ConfigShuffle = 
 // carte vengono spostate in fondo al mazzo, senza alcun intreccio. N è
 // scelto casualmente su TUTTO il range del mazzo (1 a lunghezza-1), non
 // limitato ai valori empirici del taglio iniziale del riffle.
-export function tagliaSemplice(mazzo: Carta[]): Carta[] {
+export function tagliaSemplice(mazzo: Carta[], rng: Rng = RNG_DEFAULT): Carta[] {
   if (mazzo.length < 2) return [...mazzo];
-  const n = 1 + Math.floor(Math.random() * (mazzo.length - 1)); // 1..length-1
+  const n = 1 + Math.floor(rng() * (mazzo.length - 1)); // 1..length-1
   return [...mazzo.slice(n), ...mazzo.slice(0, n)];
 }
 
@@ -274,7 +293,7 @@ export function tagliaSemplice(mazzo: Carta[]): Carta[] {
 // jolly, mazzo da 104 carte invece di 108). Due mazzi da 54/52, distinti dal
 // dorso (rosso/blu).
 export function costruisciMazzoOrdinato(includiJolly: boolean = true): Carta[] {
-  const semi = ['Cuori', 'Quadri', 'Fiori', 'Picche'];
+  const semi: Seme[] = ['Cuori', 'Quadri', 'Fiori', 'Picche'];
   const mazzo: Carta[] = [];
   let cardId = 0;
 

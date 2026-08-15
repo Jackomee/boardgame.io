@@ -7,6 +7,8 @@
 // ============================================================================
 
 import type { Carta } from './shuffle';
+import type { RegoleVariante } from './regole-varianti';
+import { REGOLE_BURRACO_ITALIANO as REGOLE_STANDARD } from './regole-varianti';
 
 // ----------------------------------------------------------------------------
 // 🃏 Valore in punti di una singola carta
@@ -53,26 +55,9 @@ export function eBurracoSporco(combinazione: Combinazione): boolean {
 // opzionali sottostanti sono predisposti per varianti future (es. "burraco
 // da 500/1000 punti") e restano `undefined` finché non vengono specificati
 // — calcolaPunteggioCombinazione li ignora se assenti.
-export interface RegoleVariante {
-  nome: string; // es. "Burraco Italiano", "Tecla" — mostrato in lobby
+// RegoleVariante e REGOLE_STANDARD sono ora in regole-varianti.ts (fonte unica).
+// Reimportati in testa al file per calcolaPunteggioCombinazione / calcolaRisultatoMano.
 
-  bonusBurracoSporco: number;
-  bonusBurracoPulito: number;
-  bonusChiusuraMano: number;
-
-  // 🔧 Bonus opzionali per varianti future — da riempire quando le regole
-  // specifiche di ciascuna variante saranno definite in dettaglio.
-  bonusBurraco500?: number; // es. burraco con caratteristiche specifiche da 500 punti
-  bonusBurraco1000?: number; // es. burraco con caratteristiche specifiche da 1000 punti
-  bonusScalaReale?: number;
-}
-
-export const REGOLE_STANDARD: RegoleVariante = {
-  nome: 'Burraco Italiano',
-  bonusBurracoSporco: 100,
-  bonusBurracoPulito: 200,
-  bonusChiusuraMano: 100,
-};
 
 // ----------------------------------------------------------------------------
 // 🧮 Punteggio di una singola combinazione (somma carte + eventuale bonus burraco)
